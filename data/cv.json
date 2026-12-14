@@ -351,39 +351,42 @@
   },
   "sl_hq": {
    "kick": "Strategic design leadership",
-   "title": "Setting direction, not just designing",
+   "title": "Leading direction and influence",
    "years": "Remote",
    "lines": [
-    "Three examples of leading design direction beyond a single team: aligning stakeholders, scoping the work well, and orchestrating how it ships."
+    "Setting direction beyond my own team: framing the problem, aligning the people who have to say yes, and shaping how the work is scoped and shipped.",
+    "Three examples, three kinds of leadership: vision, delivery and care."
    ]
   },
   "sl_ai": {
-   "kick": "Example",
-   "title": "Visual direction for Remote AI",
+   "kick": "Example · Vision",
+   "title": "A shared visual direction for Remote AI",
    "years": "Remote",
    "lines": [
-    "Lead visual design cohesion and language, and influence the design direction for the Remote AI strategy.",
-    "Worked with my team and key stakeholders to align on the design principles for the overarching visual direction, and on positioning: how to design for AI with those principles in mind."
+    "<b>The challenge</b> AI needed one coherent visual language, and a clear position on how to design for it across the platform.",
+    "<b>How I led</b> Led visual design cohesion and language. Worked with my team and key stakeholders to agree the design principles behind the overarching visual direction.",
+    "<b>Influence</b> Aligned stakeholders on the principles first, then on positioning: how we design for AI with those principles in mind."
    ]
   },
   "sl_auto": {
-   "kick": "Example",
+   "kick": "Example · Delivery",
    "title": "Automations: a canvas for power users",
    "years": "Remote",
    "lines": [
-    "Led the project to give power users a better way to automate the platform: logical expressions set up on an interactive canvas.",
-    "Aligned the direction with stakeholders and made sure the work was scoped in the right way.",
-    "Worked with my designers on the details of the visual approach. The canvas was celebrated as a very innovative part of the platform."
+    "<b>The challenge</b> Power users needed a faster way to automate the platform, setting up logical expressions without friction.",
+    "<b>How I led</b> Led the project end to end: aligned the direction with stakeholders and made sure the work was scoped in the right way.",
+    "<b>Craft</b> Worked with my designers on the visual details of an interactive canvas.",
+    "<b>Impact</b> The canvas was celebrated as a very innovative part of the platform."
    ]
   },
   "sl_loa": {
-   "kick": "Example",
+   "kick": "Example · Care",
    "title": "Leave of absence in payroll",
    "years": "Remote",
    "lines": [
-    "Led the design direction and strategy for how leave of absence in payroll can be instrumented and automated, replacing a very manual process.",
-    "The experience had to be emotionally intelligent: acknowledging the difficult situations people go through, giving guidance on what the law provides and what the company offers, and guiding them through the steps.",
-    "Aligned the investment behind this direction and orchestrated the releases for the greatest impact."
+    "<b>The challenge</b> Leave of absence was a very manual process, at a moment when people are often going through something difficult.",
+    "<b>How I led</b> Set the design direction and strategy for instrumenting and automating it, and made sure the experience is emotionally intelligent: acknowledging the situation, explaining what the law provides and what the company offers, and guiding each step.",
+    "<b>Influence</b> Aligned the investment behind the direction and orchestrated the releases for the greatest impact."
    ]
   },
   "sk_lead": {
