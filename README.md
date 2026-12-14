@@ -1,0 +1,36 @@
+# Dovile Janule’s LEGO City Universe
+
+An interactive, animated isometric LEGO-brick world. ~930 hand-built brick pieces (downtown, campus,
+harbour, old town, suburbs, sky fair) rendered on a canvas with no dependencies.
+
+**Explore**
+- Drag to pan · scroll / pinch to zoom · double-click to zoom in · arrow keys, `+` / `-`
+- Click any piece to bounce it and read what it is; hover for a glow and a name
+- District chips fly the camera around the island; **Tour** does it automatically
+- **Day / Dusk / Night** (`1` `2` `3`): street lamps and the lighthouse glow after dark
+- **Motion** (`Space`): cars, buses, trams, trains, walking minifigs, boats, swaying trees, drifting clouds,
+  balloons, volcano smoke, fountain spray, birds. Respects `prefers-reduced-motion`
+- **Rebuild** replays the brick-by-brick build-in · **Photo** saves a PNG of the current view
+
+**Build mode** (`B`)
+- Pick any of the 272 pieces, click the island to place it on the iso grid. Plates replace the plate underneath
+- Right-click or **Eraser** removes, **Undo** (`Cmd/Ctrl+Z`), **Export** downloads your changes as JSON
+- Changes persist in your browser (localStorage); **Reset** restores the original world
+
+## Run locally
+It loads JSON, so serve the folder over http:
+```
+python3 -m http.server 8800     # then open http://localhost:8800
+```
+
+## Publish on GitHub Pages
+Push this folder to a repo, then Settings → Pages → Deploy from branch → `main` / root.
+
+## Layout
+```
+index.html  style.css  app.js     the app
+data/world.json                   the island layout (position, size, depth of each piece)
+data/catalog.json                 all 272 pieces for the build palette
+img/                              web-sized PNGs (2x display size, ~30 MB)
+tools/prep.py                     regenerates data + img from the full asset library
+```

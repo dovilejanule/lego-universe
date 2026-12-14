@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dovile Janule’s LEGO City Universe</title>
+<meta name="description" content="An interactive, animated isometric LEGO-brick world: pan, zoom, explore the districts, switch to dusk and night, and build your own corner.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='11' width='26' height='17' rx='2' fill='%23f0397f'/%3E%3Ccircle cx='10' cy='9' r='4' fill='%23ffc23a'/%3E%3Ccircle cx='22' cy='9' r='4' fill='%23ffc23a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<canvas id="c"></canvas>
+
+<div id="loader">
+  <div class="bricks"><i></i><i></i><i></i><i></i></div>
+  <h1>LEGO City Universe</h1>
+  <p id="loadmsg">Sorting the bricks…</p>
+  <div class="bar"><b id="loadbar"></b></div>
+</div>
+
+<header id="brand">
+  <div class="logo"><i></i><i></i><i></i></div>
+  <div><h2>Dovile Janule’s LEGO City Universe</h2><p>An interactive brick world · drag to explore</p></div>
+</header>
+
+<nav id="controls">
+  <div class="seg" id="tod" role="group" aria-label="Time of day">
+    <button data-tod="0" class="on" title="Day (1)">Day</button>
+    <button data-tod="1" title="Dusk (2)">Dusk</button>
+    <button data-tod="2" title="Night (3)">Night</button>
+  </div>
+  <button id="btnTour" class="pill" title="Guided tour">Tour</button>
+  <button id="btnMotion" class="pill on" title="Toggle ambient motion (Space)">Motion</button>
+  <button id="btnRebuild" class="pill" title="Replay the build-in">Rebuild</button>
+  <button id="btnPhoto" class="pill" title="Save a picture of this view">Photo</button>
+  <button id="btnBuild" class="pill accent" title="Build mode (B)">Build</button>
+</nav>
+
+<nav id="chips" aria-label="Districts"></nav>
+<canvas id="mini" width="220" height="170" title="Click to jump"></canvas>
+<div id="hint">Drag to pan · scroll or pinch to zoom · click a piece</div>
+<div id="tip"></div>
+
+<aside id="card" hidden>
+  <button class="x" aria-label="Close">×</button>
+  <span class="cat" id="cardCat"></span>
+  <h3 id="cardTitle"></h3>
+  <p id="cardTags"></p>
+</aside>
+
+<aside id="palette">
+  <div class="phead">
+    <h3>Build mode</h3>
+    <p>Pick a brick, then click the island to place it. Right-click or use the eraser to remove.</p>
+    <input id="search" type="search" placeholder="Search 272 pieces…" autocomplete="off">
+    <div id="cats"></div>
+  </div>
+  <div id="grid"></div>
+  <div class="pfoot">
+    <button id="btnErase" class="pill">Eraser</button>
+    <button id="btnUndo" class="pill">Undo</button>
+    <button id="btnExport" class="pill">Export</button>
+    <button id="btnReset" class="pill">Reset</button>
+  </div>
+</aside>
+
+<script src="app.js"></script>
+</body>
+</html>
