@@ -507,3 +507,7 @@ a.pill{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 #tl button.inst:hover{background:#fff!important;box-shadow:0 0 0 1px rgba(27,42,74,.2),0 8px 24px rgba(27,42,74,.2)!important}
 #tl button.inst.on2{background:#1b2a4a!important}
 #tl button.inst.on2:hover{background:#2a3d66!important}
+#tl .grp.solo button.on,#tl .grp.solo button.on:hover{background:#1b2a4a!important;color:#fff!important;padding:0!important}
+#tl .grp.solo button.on i,#tl .grp.solo button.on span{color:#fff!important}
+#tl .grp button:focus{outline:none!important}
+#tl .grp button:focus-visible{outline:2px solid #2b9fe3!important;outline-offset:2px}
