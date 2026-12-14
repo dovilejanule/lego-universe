@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=60' : 'data/world.json?v=60').then(r => r.json()), fetch('data/catalog.json?v=60').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=60').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=61' : 'data/world.json?v=61').then(r => r.json()), fetch('data/catalog.json?v=61').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=61').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -874,9 +874,10 @@ function hideRail() { if (railEl) railEl.classList.remove('on'); }
 function railSelect(k) {
   const r = railEl; if (!r) return; railCur = railKeys.indexOf(k); if (railCur < 0) return;
   const c = cv.cards[k], det = r.querySelector('.det');
-  det.innerHTML = `<h3>${c.title}</h3><b class="yr">${c.kick} · ${railCur + 1} of ${railKeys.length}</b>` + (c.years ? `<b class="yr2">${c.years}</b>` : '') + c.lines.map(l => `<p>${l}</p>`).join('') + (c.team ? `<div class="team">Team · ${c.team}</div>` : '');
+  det.innerHTML = `<h3>${c.title}</h3><b class="yr">${c.kick}</b>` + (c.years ? `<b class="yr2">${c.years}</b>` : '') + c.lines.map(l => `<p>${l}</p>`).join('') + (c.team ? `<div class="team">Team · ${c.team}</div>` : '');
   r.querySelectorAll('.list button').forEach((x, q) => x.classList.toggle('on', q === railCur));
   const on = r.querySelector('.list button.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  r.querySelector('.ct').textContent = `${railCur + 1} / ${railKeys.length}`;
   r.classList.add('on'); $('#card').hidden = true;
 }
 function railGo(i) {
@@ -888,7 +889,7 @@ function railOpen(k, label) {                                   // build the pan
   const keys = groupKeys(k); if (keys.length < 2) { hideRail(); return false; }
   if (!railEl) {
     railEl = document.createElement('aside'); railEl.id = 'skills';
-    railEl.innerHTML = '<button class="x" aria-label="Close">×</button><span class="cat"></span><div class="list"></div><section class="det"></section><nav><button data-d="-1">← Previous</button><button data-d="1">Next →</button></nav>';
+    railEl.innerHTML = '<button class="x" aria-label="Close">×</button><span class="cat"></span><div class="list"></div><section class="det"></section><nav><button data-d="-1" aria-label="Previous">←</button><span class="ct"></span><button data-d="1" aria-label="Next">→</button></nav>';
     railEl.querySelector('.x').onclick = () => hideRail();
     railEl.querySelectorAll('nav button').forEach(b => b.onclick = () => railGo(railCur < 0 ? (b.dataset.d > 0 ? 0 : railKeys.length - 1) : railCur + +b.dataset.d));
     addEventListener('keydown', e => { if (!railEl.classList.contains('on') || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return; if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { railGo(railCur + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { railGo(railCur - 1); e.preventDefault(); } });

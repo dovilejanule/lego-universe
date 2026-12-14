@@ -378,3 +378,35 @@ a.pill{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 #skills .det .team{display:block!important;gap:0}
 #skills .list button span{display:block;min-width:0}
 #skills .list button small{display:block!important}
+
+/* ===== elegant panels: one quiet language for the card and the milestone panel ===== */
+#card,#skills{background:rgba(252,250,245,.92)!important;backdrop-filter:blur(18px) saturate(1.1)!important;-webkit-backdrop-filter:blur(18px) saturate(1.1)!important;border-radius:22px!important;padding:20px 20px 18px!important;box-shadow:0 0 0 1px rgba(27,42,74,.08),0 18px 48px rgba(27,42,74,.18)!important}
+#card .cat,#skills .cat{padding:3px 10px!important;font-size:10px!important;font-weight:700!important;letter-spacing:.09em!important;background:rgba(255,194,58,.9)!important;color:#1b2a4a!important}
+#card h3{font-size:19px!important;font-weight:650!important;letter-spacing:-.015em!important;margin:10px 0 4px!important}
+#card #cardTags p{font-size:13px!important;line-height:1.55!important;opacity:.74!important}
+#card .yr{font-size:11px!important;font-weight:700!important;letter-spacing:.07em!important;text-transform:uppercase;color:#d4246a!important}
+#skills div{gap:1px!important;margin-top:12px!important}
+#skills .list button{padding:7px 8px!important;font-size:13px!important;font-weight:500!important;gap:11px!important;border-radius:10px!important;color:rgba(27,42,74,.85)!important}
+#skills .list button i{width:20px!important;height:20px!important;line-height:19px!important;font-size:10.5px!important;font-weight:600;background:transparent!important;box-shadow:inset 0 0 0 1px rgba(27,42,74,.2);color:rgba(27,42,74,.7)!important}
+#skills .list button.on{background:rgba(27,42,74,.06)!important;font-weight:650!important;color:#1b2a4a!important}
+#skills .list button.on i{background:#1b2a4a!important;box-shadow:none;color:#fff!important}
+#skills .list button small{font-size:10.5px!important;font-weight:500!important;opacity:.5!important}
+#skills .det{margin-top:14px!important;padding-top:14px!important;border-top:1px solid rgba(27,42,74,.1)!important}
+#skills .det h3{font-size:19px!important;font-weight:650!important;letter-spacing:-.015em!important;margin:0 0 4px!important}
+#skills .det .yr{font-size:11px!important;font-weight:700!important;letter-spacing:.07em!important;text-transform:uppercase;color:#d4246a!important;margin-bottom:3px!important}
+#skills .det .yr2{font-size:12px!important;font-weight:600!important;color:rgba(27,42,74,.55)!important}
+#skills .det p{font-size:13px!important;line-height:1.55!important;opacity:.76!important}
+#skills nav{display:flex!important;align-items:center;justify-content:space-between;gap:8px;margin-top:16px!important}
+#skills nav button{flex:none!important;width:36px;height:36px;padding:0!important;border-radius:50%!important;font-size:15px!important;font-weight:500!important;background:rgba(27,42,74,.06)!important;color:#1b2a4a!important;display:grid;place-items:center}
+#skills nav button:hover{background:#1b2a4a!important;color:#fff!important}
+#skills nav .ct{font-size:11.5px;font-weight:600;letter-spacing:.06em;color:rgba(27,42,74,.5)}
+/* instant toggle */
+#tl button.inst{width:28px!important;height:28px!important}
+#tl button.inst::before{width:14px!important;height:14px!important;-webkit-mask-size:contain!important}
+#tl button.inst.on2{background:#1b2a4a!important}
+#tl button.inst.on2::before{background:#fff!important}
+/* brand: full-strength colours (parent opacity was dimming the subtitle) */
+#brand p,#brand h2{opacity:1!important}
+#brand p{color:#fff!important;font-size:11px!important;font-weight:700!important;letter-spacing:.12em!important}
+#brand p b{opacity:1!important;background:#ffc23a!important;color:#0d1424!important;padding:2px 7px!important;border-radius:5px!important;font-weight:800!important}
+#brand h2{color:#fff!important;font-size:18px!important;font-weight:600!important}
