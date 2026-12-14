@@ -12,13 +12,16 @@
 <canvas id="c"></canvas>
 
 <div id="loader">
-  <canvas id="lc" width="760" height="560"></canvas>
-  <h1>LEGO City Universe</h1>
+  <div class="sunrise"></div>
+  <canvas id="lc" width="920" height="680"></canvas>
+  <div class="eyebrow"><i></i>Dovile Janule’s<i></i></div>
+  <h1><span>LEGO</span> City Universe</h1>
   <p id="loadmsg">Sorting the bricks…</p>
-  <div class="bar"><b id="loadbar"></b></div>
-  <span id="loadpct">0%</span>
+  <div class="studbar" id="studbar" aria-hidden="true"></div>
+  <div class="loadmeta"><span id="loadpct">0%</span><span class="dotsep">·</span><span id="loadtip">Drag to pan, scroll to zoom</span></div>
+  <div class="loadfoot">An isometric, brick-built world · day and night · build your own corner</div>
+  <b id="loadbar" hidden></b>
 </div>
-
 <header id="brand">
   <div class="logo"><i></i><i></i><i></i></div>
   <div><h2>Dovile Janule’s LEGO City Universe</h2><p>An interactive brick world · drag to explore</p></div>

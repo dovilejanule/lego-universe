@@ -46,3 +46,9 @@ tools/prep.py                     regenerates data + img from the full asset lib
 - **24-hour cycle** – dawn → morning → day → dusk → night runs automatically (≈2.5 min per day). Dawn/Day/Dusk/Night buttons (keys 1–4) jump the clock; **Auto** (T) resumes it. Windows, lamps and headlights glow as it gets dark.
 - **Traffic** – vehicles follow a road graph: they keep to a lane, turn at junctions, U-turn at dead ends and queue behind each other. Nothing fades or vanishes.
 - **Ocean islands** – seven designed islands (Lighthouse Rock, Palm Atoll, Volcano Isle, Windmill Farm, Harbour Works, Fun Fair Island, Garden Terrace) around the dense core island.
+
+## Connections
+- **Bridges** – four bike-laned bridges run from the core island's roundabouts to Lighthouse Rock, Palm Atoll, Volcano Isle and Windmill Farm; cars and cyclists cross them.
+- **Ferries** – five sea lanes link the other islands; ferries dock at piers, wait, then sail back.
+- **Bike lanes** – the ring road and arms have painted cycle lanes; cyclists ride in them.
+- **Night lights** – each window is its own light that switches on and off through the evening; shops, houses and towers light up.

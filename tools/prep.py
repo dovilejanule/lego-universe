@@ -56,25 +56,25 @@ def make_islands(ps):
             if (i, j) in taken or (i, j) in taken_objs: continue
             taken_objs.add((i, j)); mkp(rnd.choice(ids), i, j); k += 1
     # 1 Lighthouse Rock
-    ci, cj = 66, 4; c = island('Lighthouse Rock', ci, cj, 6, wob=.3)
+    ci, cj = 66, 12; c = island('Lighthouse Rock', ci, cj, 6, wob=.3)
     mkp('lighthouse', ci, cj); taken_objs.add((ci, cj))
     put(['rock-cluster'], c, 9, kinds=('plate-sand', 'plate-boardwalk', 'plate-grass'), minc=3, cx=ci, cy=cj, jit=False)
     put(['tree-palm', 'tree-palm', 'beach-umbrella'], c, 5, kinds=('plate-sand',), cx=ci, cy=cj); put(['bush-round', 'tree-green', 'flowerbed'], c, 6, cx=ci, cy=cj)
     water_boats(ci, cj, 6, ['sailboat-hot', 'sailboat-amber'], 4)
     # 2 Palm Atoll
-    ci, cj = 14, 70; c = island('Palm Atoll', ci, cj, 9, ring=3.5, wob=.15)
+    ci, cj = 12, 70; c = island('Palm Atoll', ci, cj, 9, ring=3.5, wob=.15)
     put(['tree-palm'], c, 22, kinds=('plate-sand', 'plate-grass'), cx=ci, cy=cj); put(['beach-umbrella'], c, 8, kinds=('plate-sand',), cx=ci, cy=cj)
     put(['lifeguard-hut', 'kiosk', 'market-stall', 'cafe-umbrella', 'cafe-umbrella', 'bench'], c, 8, kinds=('plate-sand', 'plate-boardwalk', 'plate-grass'), cx=ci, cy=cj, spacing=2)
-    water_boats(ci, cj, 4, ['sailboat-amber', 'sailboat-hot'], 3); water_boats(ci, cj, 9, ['sailboat-amber', 'sailboat-hot', 'ferry-boat'], 3)
+    water_boats(ci, cj, 4, ['sailboat-amber', 'sailboat-hot'], 3); water_boats(ci, cj, 9, ['sailboat-amber', 'sailboat-hot'], 3)
     # 3 Volcano Isle
-    ci, cj = -46, 14; c = island('Volcano Isle', ci, cj, 8, wob=.25, terrain=lambda t, di, dj: 'plate-grass' if t < .6 else 'plate-garden')
+    ci, cj = -46, 12; c = island('Volcano Isle', ci, cj, 8, wob=.25, terrain=lambda t, di, dj: 'plate-grass' if t < .6 else 'plate-garden')
     mkp('volcano', ci, cj); taken_objs.add((ci, cj)); mkp('mountain-peaks', ci - 3, cj + 2); taken_objs.add((ci - 3, cj + 2))
     put(['rock-cluster'], c, 8, kinds=('plate-grass', 'plate-garden', 'plate-sand'), minc=3, cx=ci, cy=cj, jit=False)
     put(['house-azure', 'house-sunset', 'house-magenta'], c, 7, kinds=('plate-grass', 'plate-garden', 'plate-sand'), minc=5, cx=ci, cy=cj, spacing=2)
     put(['tree-palm', 'tree-green', 'tree-tall', 'bush-round'], c, 12, cx=ci, cy=cj, kinds=('plate-grass', 'plate-garden', 'plate-sand'))
     water_boats(ci, cj, 8, ['sailboat-hot'], 2)
     # 4 Windmill Farm
-    ci, cj = 8, -48; c = island('Windmill Farm', ci, cj, 9, wob=.18, terrain=lambda t, di, dj: 'plate-garden' if (di + dj) % 3 == 0 else 'plate-park' if (di - dj) % 5 == 0 else 'plate-grass')
+    ci, cj = 12, -48; c = island('Windmill Farm', ci, cj, 9, wob=.18, terrain=lambda t, di, dj: 'plate-garden' if (di + dj) % 3 == 0 else 'plate-park' if (di - dj) % 5 == 0 else 'plate-grass')
     put(['windmill', 'windmill', 'windmill-voxel'], c, 3, cx=ci, cy=cj, minc=2, spacing=3); put(['wind-turbine'], c, 6, cx=ci, cy=cj, minc=4, spacing=2)
     put(['house-azure', 'house-sunset', 'house-magenta'], c, 6, cx=ci, cy=cj, spacing=2); put(['water-tower', 'market-stall', 'kiosk'], c, 3, cx=ci, cy=cj, spacing=2)
     put(['tree-green', 'tree-blossom', 'tree-amber', 'flowerbed', 'bush-hedge'], c, 22, cx=ci, cy=cj); water_boats(ci, cj, 9, ['sailboat-amber'], 2)
@@ -83,7 +83,7 @@ def make_islands(ps):
     put(['container-stack'], c, 8, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=2, jit=False); put(['tower-crane', 'tower-crane'], c, 2, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=3, jit=False)
     put(['solar-array', 'bld-sawtooth-azure', 'bld-slab-sunset', 'bld-cantilever-azure'], c, 6, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=3); put(['helipad'], c, 1, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=3, jit=False)
     put(['street-lamp', 'bench', 'trash-bin'], c, 8, kinds=('plate-plaza',), cx=ci, cy=cj)
-    mkp('pier-dock', ci + 6, cj + 5); mkp('ferry-boat', ci + 8, cj + 8); water_boats(ci, cj, 9, ['sailboat-hot', 'sailboat-amber'], 3)
+    water_boats(ci, cj, 9, ['sailboat-hot', 'sailboat-amber'], 3)
     # 6 Fun Fair Island
     ci, cj = -40, -42; c = island('Fun Fair Island', ci, cj, 8, wob=.15, terrain=lambda t, di, dj: 'plate-plaza' if t < .55 else 'plate-park')
     mkp('ferris-wheel', ci, cj); taken_objs.add((ci, cj)); mkp('carousel', ci + 3, cj - 2); taken_objs.add((ci + 3, cj - 2))
@@ -94,6 +94,70 @@ def make_islands(ps):
     put(['bld-greenhouse-azure', 'bld-greenhouse-magenta', 'bld-greenhouse-sunset', 'bld-round-azure', 'bld-pagoda-magenta'], c, 5, kinds=('plate-plaza', 'plate-garden'), cx=ci, cy=cj, spacing=3)
     put(['tree-tall', 'tree-green', 'tree-blossom', 'flowerbed', 'bush-hedge'], c, 14, kinds=('plate-garden', 'plate-plaza'), cx=ci, cy=cj)
     return out
+
+
+def make_bridges(new, rnd):
+    C = 12
+    zone = {z['name']: z for z in ZONES}
+    def in_z(p, z): a, b = cell_plate(p); return math.hypot(a - z['i'], b - z['j']) < z['r']
+    land = {z['name']: {cell_plate(p) for p in new if p['layer'] == 0 and p['id'].startswith('plate-') and in_z(p, z)} for z in ZONES}
+    road = {}; extra = []
+    def lamp(i, j, side, ax):
+        dj = .4 * side if ax == 'x' else 0; di = .4 * side if ax == 'y' else 0
+        m = mk('street-lamp', i, j, -(di - dj) * DX, (di + dj) * DY); extra.append(m)
+    DIRSUF = {(1, 0): 'R', (-1, 0): 'UL', (0, 1): 'L', (0, -1): 'UR'}
+    for name, d, stop in [('Lighthouse Rock', (1, 0), 3), ('Palm Atoll', (0, 1), 5), ('Volcano Isle', (-1, 0), 4), ('Windmill Farm', (0, -1), 3)]:
+        z = zone[name]; ax = 'x' if d[0] else 'y'; L = land[name]; deck = []
+        k = 19
+        while True:
+            i, j = C + k * d[0], C + k * d[1]
+            rem = ((z['i'] - i) * d[0] + (z['j'] - j) * d[1])
+            if rem < stop: break
+            if rem == stop: road[(i, j)] = 'plate-roundabout'
+            elif (i, j) in L: road[(i, j)] = 'plate-road-bike-' + ax
+            else: road[(i, j)] = 'DECK'; deck.append((i, j))
+            k += 1
+        for n, (i, j) in enumerate(deck):
+            if n % 4 == 2: lamp(i, j, 1 if (n // 4) % 2 else -1, ax)
+        for n, (i, j) in enumerate(deck[:: max(1, len(deck) // 3)][:3]):
+            vid = ['car-hot', 'car-blue', 'bike', 'car-amber'][n % 3 + (0 if name != 'Palm Atoll' else 1) % 2]
+            suf = DIRSUF[d] if n % 2 == 0 else DIRSUF[(-d[0], -d[1])]
+            extra.append(mk(vid + '-' + suf, i + 1 * d[0] * (n % 2) * 0, j))
+        for n, (i, j) in enumerate(deck[3::9]):
+            extra.append(mk('bike-' + (DIRSUF[d] if n % 2 else DIRSUF[(-d[0], -d[1])]), i, j))
+    # clear whatever stood on the new road cells, then lay the road
+    keep = []
+    for p in new:
+        c = cell_plate(p) if p['layer'] == 0 else cell_obj(p)
+        if c in road and (p['layer'] == 0 or not p['id'].split('-')[0] in ('car', 'bus', 'van', 'bike', 'tram', 'train', 'food')): continue
+        keep.append(p)
+    for (i, j), id_ in road.items():
+        if id_ == 'DECK':
+            ax = 'x' if any(road.get((i + a, j)) for a in (-1, 1)) and not any(road.get((i, j + b)) for b in (-1, 1)) else 'y'
+            m = mk('bridge-deck-' + ax, i, j, 0, 50); m['depth'] = (i + j) * 10 + 1; keep.append(m)
+        else: keep.append(mk(id_, i, j))
+    keep += extra
+    # ferries between the islands that the bridges do not reach
+    def ferry(a, b, axis, fixed):
+        za, zb = zone[a], zone[b]
+        key = (lambda t: (fixed, t)) if axis == 'j' else (lambda t: (t, fixed))
+        ca, cb = (za['j'], zb['j']) if axis == 'j' else (za['i'], zb['i']); sg = 1 if cb > ca else -1
+        def shore(name, c0, s):
+            t = c0
+            while key(t) in land[name]: t += s
+            return t - s            # last land cell
+        sa = shore(a, ca, sg); sb = shore(b, cb, -sg)
+        ea, eb = sa + sg * 3, sb - sg * 3
+        for t, s in ((sa, sg), (sb, -sg)):
+            i, j = key(t + s); keep.append(mk('pier-dock', i, j))
+        for ph in (0, .5):
+            i0, j0 = key(ea); i1, j1 = key(eb); f = mk('ferry-boat' if axis == 'j' else 'ferry-boat-x', i0, j0); f['rt'] = [i0, j0, i1, j1, ph]; keep.append(f)
+    ferry('Harbour Works', 'Lighthouse Rock', 'j', 64)
+    ferry('Palm Atoll', 'Harbour Works', 'i', 63)
+    ferry('Windmill Farm', 'Garden Terrace', 'i', -44)
+    ferry('Fun Fair Island', 'Windmill Farm', 'i', -45)
+    ferry('Volcano Isle', 'Fun Fair Island', 'j', -43)
+    return keep
 
 # ---------- grow the island: ring road + four arms to roundabouts + suburbs + beach (lagoon stays in the SE) ----------
 def expand(ps):
@@ -118,7 +182,7 @@ def expand(ps):
             if m <= 12:
                 if s >= 9: continue                               # SE harbour lagoon: left as water
                 P(i, j, 'plate-sand' if s >= 7 else ('plate-plaza' if rnd.random() < .78 else rnd.choice(['plate-park', 'plate-garden'])))
-            elif m == 13: P(i, j, 'plate-road-straight-x' if j in (C - 13, C + 13) else 'plate-road-straight-y')
+            elif m == 13: P(i, j, 'plate-road-bike-x' if j in (C - 13, C + 13) else 'plate-road-bike-y')
             elif m <= 15: P(i, j, rnd.choice(['plate-grass'] * 4 + ['plate-garden', 'plate-park']))
             elif m == 16: P(i, j, 'plate-sand')
             else: P(i, j, 'plate-boardwalk' if m == 18 else 'plate-sand')
@@ -127,11 +191,11 @@ def expand(ps):
         for (i, j, ax) in [(C, C - k, 'y'), (C, C + k, 'y'), (C - k, C, 'x'), (C + k, C, 'x')]:
             if mm(i, j) == 13: P(i, j, 'plate-road-cross')
             elif mm(i, j) == 16: P(i, j, 'plate-roundabout')
-            else: P(i, j, 'plate-road-straight-' + ax)
+            else: P(i, j, 'plate-road-bike-' + ax)
     for (i, j) in [(C - 13, C - 13), (C + 13, C - 13), (C - 13, C + 13), (C + 13, C + 13)]: P(i, j, 'plate-roundabout')   # ring corners
     for k in (17, 18):
         for (i, j) in [(C, C - k), (C, C + k), (C - k, C), (C + k, C)]:
-            if inland(i, j): P(i, j, 'plate-boardwalk')
+            if inland(i, j): P(i, j, 'plate-road-bike-' + ('y' if i == C else 'x'))
     for (i, j), id_ in plates.items(): new.append(mk(id_, i, j))
     # objects
     arms = lambda i, j: (abs(i - C) <= 1 or abs(j - C) <= 1)
@@ -169,12 +233,13 @@ def expand(ps):
     for id_, i, j in [('car-blue-R', 2, C - 13), ('bus-R', 17, C - 13), ('car-amber-R', 5, C + 13), ('van-R', 18, C + 13), ('car-cream-L', C - 13, 4), ('van-L', C - 13, 19), ('car-hot-L', C + 13, 4), ('bus-L', C + 13, 18), ('food-truck-R', 9, C - 13), ('car-hot-R', 22, C + 13), ('car-cream-R', 10, C + 13)]:
         placed.discard((i, j)); placed.add((i, j)); new.append(mk(id_, i, j))
     new += make_islands(ps)
+    new = make_bridges(new, rnd)
     return ps + new
 
 pieces = []
 world['ps'] = expand(world['ps'])
 for p in world['ps']:
-    pieces.append(dict(id=p['id'], img=reg(p['file'], p['w']), x=round(p['cx'], 1), y=round(p['cy'], 1), w=round(p['w'], 1), h=round(p['h'], 1), layer=p['layer'], depth=round(p['depth'], 2)))
+    pieces.append(dict(id=p['id'], img=reg(p['file'], p['w']), x=round(p['cx'], 1), y=round(p['cy'], 1), w=round(p['w'], 1), h=round(p['h'], 1), layer=p['layer'], depth=round(p['depth'], 2), **({'rt': p['rt']} if 'rt' in p else {})))
 items = []
 for id_, m in cat.items():
     k = K.get(id_); w = m['w'] * (k or 1); h = m['h'] * (k or 1)

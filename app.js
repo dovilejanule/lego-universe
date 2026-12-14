@@ -58,6 +58,7 @@ function kindOf(p) {
   const id = p.id;
   if (p.layer === 0) return id === 'plate-water' ? 'water' : id === 'plate-cloud' ? 'cloudplate' : null;
   const head = id.split('-')[0];
+  if (p.rt) return 'ferry';
   if (MOVERS[head] && /-(L|R|UL|UR)$/.test(id)) return 'mover';
   if (head === 'fig') return 'fig';
   if (/^(sailboat|ferry-boat|palm-island)/.test(id)) return 'boat';
@@ -72,51 +73,92 @@ function kindOf(p) {
 /* ---------- loader: a brick tower assembles itself while the world's pieces arrive ---------- */
 const LD = (() => {
   const cv = $('#lc'), c = cv.getContext('2d'); c.scale(2, 2);
-  const U = 36, V = 18, HZ = 24, OX = 190, OY = 104;                     // iso scale (css px of the 380x280 canvas)
-  const PAL = ['#f0397f', '#ffc23a', '#2b9fe3', '#1b2a4a', '#f7f1e3'];
+  const CW = 460, CH = 340, U = 24, V = 12, HZ = 16, OX = 230, OY = 128;        // iso scale (css px of the 460x340 canvas)
+  const PAL = { hot: '#f0397f', amber: '#ffc23a', blue: '#2b9fe3', navy: '#1b2a4a', cream: '#f7f1e3', leaf: '#2fb27a', sand: '#f2dfb0', sky: '#6cc6f5' };
   const shade = (hx, k) => { const n = parseInt(hx.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
   const P = (x, y, z) => [OX + (x - y) * U, OY + (x + y) * V - z * HZ];
   const poly = (pts, fill) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); };
-  function box(x, y, z, w, d, h, col, dz = 0, studs = true) {
+  const stud = (sx, sy, col, r = 6.4) => { c.fillStyle = shade(col, -.28); c.beginPath(); c.ellipse(sx, sy + 2.4, r, r * .56, 0, 0, 6.283); c.fill(); c.fillStyle = shade(col, .14); c.beginPath(); c.ellipse(sx, sy, r, r * .56, 0, 0, 6.283); c.fill(); c.fillStyle = shade(col, .4); c.beginPath(); c.ellipse(sx - r * .22, sy - r * .1, r * .45, r * .2, 0, 0, 6.283); c.fill(); };
+  function box(x, y, z, w, d, h, col, dz = 0, studs = true, wins = null) {
     const q = (a, b, e) => { const [px, py] = P(a, b, e); return [px, py - dz]; };
-    poly([q(x, y + d, z), q(x + w, y + d, z), q(x + w, y + d, z + h), q(x, y + d, z + h)], shade(col, -.12));       // left face
-    poly([q(x + w, y, z), q(x + w, y + d, z), q(x + w, y + d, z + h), q(x + w, y, z + h)], shade(col, -.30));       // right face
-    poly([q(x, y, z + h), q(x + w, y, z + h), q(x + w, y + d, z + h), q(x, y + d, z + h)], shade(col, .10));        // top
-    if (studs) for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) {
-      const [sx, sy] = q(x + i + .5, y + j + .5, z + h); c.fillStyle = shade(col, -.30); c.beginPath(); c.ellipse(sx, sy + 3, 9, 5.2, 0, 0, 6.283); c.fill();
-      c.fillStyle = shade(col, .16); c.beginPath(); c.ellipse(sx, sy, 9, 5.2, 0, 0, 6.283); c.fill();
-      c.fillStyle = shade(col, .38); c.beginPath(); c.ellipse(sx - 2, sy - 1, 4, 2, 0, 0, 6.283); c.fill();
-    }
+    poly([q(x, y + d, z), q(x + w, y + d, z), q(x + w, y + d, z + h), q(x, y + d, z + h)], shade(col, -.10));
+    poly([q(x + w, y, z), q(x + w, y + d, z), q(x + w, y + d, z + h), q(x + w, y, z + h)], shade(col, -.28));
+    poly([q(x, y, z + h), q(x + w, y, z + h), q(x + w, y + d, z + h), q(x, y + d, z + h)], shade(col, .10));
+    if (wins) wins(q);
+    if (studs) for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) { const [sx, sy] = q(x + i + .5, y + j + .5, z + h); stud(sx, sy, col); }
   }
-  // 3 layers of 2x1 bricks on a 4x4 footprint, alternating direction like a real wall
-  const bricks = []; let n = 0;
-  for (let L = 0; L < 3; L++) for (let r = 0; r < 4; r++) for (let h = 0; h < 2; h++) {
-    const hor = L % 2 === 0; bricks.push(hor ? { x: h * 2, y: r, w: 2, d: 1, z: L, col: PAL[n++ % 5] } : { x: r, y: h * 2, w: 1, d: 2, z: L, col: PAL[n++ % 5] });
+  // sea plate + sand island + grass: the same island-in-the-sea look as the app
+  function ground() {
+    const sea = '#2b9fe3';
+    box(-1.2, -1.2, -.6, 9.4, 9.4, .5, sea, 0, false);
+    for (let i = -1; i < 8; i++) for (let j = -1; j < 8; j++) { const [sx, sy] = P(i + .5, j + .5, -.1); c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.ellipse(sx, sy, 6, 3.4, 0, 0, 6.283); c.fill(); }
+    box(-.3, -.3, -.1, 7.6, 7.6, .3, PAL.sand, 0, false);
+    box(.2, .2, .2, 6.6, 6.6, .12, PAL.leaf, 0, false);
+    const rd = P(0, 0, 0); c.save(); c.globalAlpha = .9;                       // a little road
+    poly([P(.2, 3.1, .33), P(6.8, 3.1, .33), P(6.8, 3.9, .33), P(.2, 3.9, .33)], PAL.navy);
+    c.strokeStyle = PAL.amber; c.lineWidth = 1.4; c.setLineDash([7, 6]); c.beginPath(); const a1 = P(.3, 3.5, .33), a2 = P(6.7, 3.5, .33); c.moveTo(a1[0], a1[1]); c.lineTo(a2[0], a2[1]); c.stroke(); c.setLineDash([]); c.restore();
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { if (j === 3) continue; const [sx, sy] = P(i + .5, j + .5, .33); c.fillStyle = 'rgba(255,255,255,.2)'; c.beginPath(); c.ellipse(sx, sy, 5.4, 3, 0, 0, 6.283); c.fill(); }
   }
-  let target = 0, placed = 0, lastPlace = 0, raf = 0, done = null, finishing = false;
-  const DROP = 520;
+  // the little city: [x, y, w, d, floors, colour, roof]
+  const CITY = [[.7, .7, 2, 2, 6, PAL.hot, PAL.navy], [4, .6, 2, 2, 4, PAL.amber, PAL.hot], [.7, 4.4, 2, 2, 3, PAL.blue, PAL.cream], [4, 4.4, 2, 2, 5, PAL.cream, PAL.blue], [3.2, 1.2, 1, 1, 2, PAL.sky, PAL.amber]];
+  const bricks = [];
+  CITY.forEach(([x, y, w, d, n, col, roof], bi) => { for (let f = 0; f < n; f++) bricks.push({ x, y, w, d, z: f + .33 / HZ * 0, f, n, col: f === n - 1 ? roof : col, body: col, bi, top: f === n - 1 }); });
+  // interleave so the whole city rises together instead of one tower at a time
+  bricks.sort((a, b) => (a.f - b.f) || (a.bi - b.bi));
+  const base = .33;
+  const clouds = [[40, 36, 1], [310, 22, .8], [180, 12, .6], [400, 70, .7]];
+  let target = 0, placed = 0, lastPlace = 0, raf = 0, done = null, finishing = false, doneAt = 0;
+  const DROP = 640, GAP = 95;
+  function windows(b, now) {
+    return q => {
+      const lit = b.landed >= 1, wob = i => lit ? (.55 + .45 * Math.sin(now * .0021 * (1 + i * .13) + b.bi * 2.1 + b.f * 1.7)) : 0;
+      const col = i => lit && wob(i) > .38 ? `rgba(255,${222 - i % 3 * 12},${140 - i % 2 * 20},${.55 + .45 * wob(i)})` : 'rgba(27,42,74,.45)';
+      for (let i = 0; i < b.w; i++) { const p = [q(b.x + i + .22, b.y + b.d, b.z + base + .3), q(b.x + i + .78, b.y + b.d, b.z + base + .3), q(b.x + i + .78, b.y + b.d, b.z + base + .72), q(b.x + i + .22, b.y + b.d, b.z + base + .72)]; poly(p, col(i + b.f)); }
+      for (let j = 0; j < b.d; j++) { const p = [q(b.x + b.w, b.y + j + .22, b.z + base + .3), q(b.x + b.w, b.y + j + .78, b.z + base + .3), q(b.x + b.w, b.y + j + .78, b.z + base + .72), q(b.x + b.w, b.y + j + .22, b.z + base + .72)]; poly(p, col(j + b.f + 3)); }
+    };
+  }
   function draw(now) {
-    c.clearRect(0, 0, 380, 280);
-    const gp = P(2, 2, 0);   // baseplate (blue) with studs
-    box(-.5, -.5, -.4, 5, 5, .4, '#2b9fe3', 0, false);
-    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const [sx, sy] = P(i, j, 0); c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(sx, sy, 7, 4, 0, 0, 6.283); c.fill(); }
-    const vis = bricks.slice(0, placed).sort((a, b) => a.z - b.z || (a.x + a.y) - (b.x + b.y));
+    c.clearRect(0, 0, CW, CH);
+    for (const [cx0, cy0, k] of clouds) {       // drifting brick clouds
+      const x = ((cx0 + now * .006 * k) % (CW + 140)) - 70; c.fillStyle = 'rgba(255,255,255,.88)';
+      for (const [dx, dy, r] of [[0, 0, 12], [14, -5, 15], [30, 0, 12], [14, 5, 12]]) { c.beginPath(); c.ellipse(x + dx * k, cy0 + dy * k, r * k * 1.25, r * k * .62, 0, 0, 6.283); c.fill(); }
+    }
+    const sh = P(3.5, 3.5, -.6); c.fillStyle = 'rgba(27,42,74,.16)'; c.beginPath(); c.ellipse(sh[0], sh[1] + 40, 190, 54, 0, 0, 6.283); c.fill();
+    ground();
+    const vis = bricks.slice(0, placed).sort((a, b) => (a.x + a.y + (a.w + a.d) / 2) - (b.x + b.y + (b.w + b.d) / 2) || a.f - b.f);
     for (const b of vis) {
-      const k = clamp((now - b.t) / DROP, 0, 1); let dz = 0, al = 1;
-      if (k < 1) { const e = 1 - Math.pow(1 - k, 3); dz = (1 - e) * 220 + Math.sin(k * Math.PI) * -8; al = Math.min(1, k * 4); }
-      c.globalAlpha = al; box(b.x, b.y, b.z * 1, b.w, b.d, 1, b.col, dz); c.globalAlpha = 1;
+      const k = clamp((now - b.t) / DROP, 0, 1); let dz = 0, al = 1; b.z = b.f; b.landed = k;
+      if (k < 1) {
+        const e = 1 - Math.pow(1 - k, 3); dz = (1 - e) * 250 + Math.sin(k * Math.PI) * -6; al = Math.min(1, k * 4);
+        const [hx, hy] = P(b.x + b.w / 2, b.y + b.d / 2, base + b.f + 1); c.strokeStyle = 'rgba(27,42,74,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(hx, -10); c.lineTo(hx, hy - dz - 4); c.stroke();   // crane line
+      }
+      c.globalAlpha = al; box(b.x, b.y, base + b.f, b.w, b.d, 1, b.col, dz, true, windows(b, now)); c.globalAlpha = 1;
+      if (k >= 1 && b.t > 0 && now - b.t - DROP < 260) { const kk = (now - b.t - DROP) / 260, [px, py] = P(b.x + b.w / 2, b.y + b.d / 2, base + b.f + 1); c.strokeStyle = `rgba(255,255,255,${.7 * (1 - kk)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(px, py, 18 + kk * 30, 9 + kk * 15, 0, 0, 6.283); c.stroke(); }
+    }
+    if (placed >= bricks.length) {              // finished: a few sparkles twinkle over the skyline
+      for (let i = 0; i < 7; i++) { const tw = (now * .0014 + i * .37) % 1, [sx, sy] = P(.5 + i * .9, 1.2 + (i * 5 % 6) * .8, 7.4 - (i % 3) * 1.3); const r = 5 * Math.sin(tw * Math.PI); if (r > .3) { c.fillStyle = 'rgba(255,248,214,.95)'; c.beginPath(); c.moveTo(sx, sy - r * 1.8); c.lineTo(sx + r * .5, sy - r * .5); c.lineTo(sx + r * 1.8, sy); c.lineTo(sx + r * .5, sy + r * .5); c.lineTo(sx, sy + r * 1.8); c.lineTo(sx - r * .5, sy + r * .5); c.lineTo(sx - r * 1.8, sy); c.lineTo(sx - r * .5, sy - r * .5); c.closePath(); c.fill(); } }
     }
   }
   function loop(now) {
-    while (placed < Math.min(bricks.length, target) && now - lastPlace >= 75) { lastPlace = Math.max(lastPlace + 75, now - 300); bricks[placed].t = lastPlace; placed++; }
+    while (placed < Math.min(bricks.length, target) && now - lastPlace >= GAP) { lastPlace = Math.max(lastPlace + GAP, now - 300); bricks[placed].t = lastPlace; placed++; }
     draw(now);
-    if (finishing && placed >= bricks.length && now - lastPlace > DROP + 250) { cancelAnimationFrame(raf); done && done(); return; }
+    if (finishing && placed >= bricks.length && now - lastPlace > DROP + 700) { cancelAnimationFrame(raf); done && done(); return; }
     raf = requestAnimationFrame(loop);
   }
+  // stud progress bar (14 studs), cycling tips
+  const NS = 14, bar = $('#studbar'), STC = ['#f0397f', '#ffc23a', '#2b9fe3', '#2fb27a'];
+  for (let i = 0; i < NS; i++) bar.appendChild(document.createElement('s'));
+  const TIPS = ['Drag to pan, scroll or pinch to zoom', 'Press T to stop or restart time', 'Switch to Night to see the city lights', 'Open Build to add your own bricks', 'Click any piece to learn about it', 'Take the Tour for a guided flight'];
+  let tip = 0; const tipEl = $('#loadtip'); tipEl.textContent = TIPS[0];
+  const tipTimer = setInterval(() => { tipEl.style.opacity = 0; setTimeout(() => { tip = (tip + 1) % TIPS.length; tipEl.textContent = TIPS[tip]; tipEl.style.opacity = 1; }, 380); }, 2600);
   raf = requestAnimationFrame(loop);
   return {
-    progress(p, msg) { target = Math.ceil(p * bricks.length); $('#loadbar').style.width = (p * 100) + '%'; $('#loadpct').textContent = Math.round(p * 100) + '%'; if (msg) $('#loadmsg').textContent = msg; },
-    finish() { finishing = true; target = bricks.length; return new Promise(r => { done = r; setTimeout(() => { cancelAnimationFrame(raf); r(); }, 5000); }); },   // never hang if frames are throttled
+    progress(p, msg) {
+      target = Math.ceil(p * bricks.length); $('#loadpct').textContent = Math.round(p * 100) + '%';
+      [...bar.children].forEach((s, i) => { const on = (i + 1) / NS <= p + .001; if (on && !s.classList.contains('on')) { s.classList.add('on'); s.style.background = STC[i % 4]; s.style.setProperty('--g', STC[i % 4] + '99'); } });
+      if (msg) $('#loadmsg').textContent = msg;
+    },
+    finish() { finishing = true; target = bricks.length; return new Promise(r => { done = () => { clearInterval(tipTimer); r(); }; setTimeout(() => { cancelAnimationFrame(raf); clearInterval(tipTimer); r(); }, 5500); }); },   // never hang if frames are throttled
   };
 })();
 
@@ -202,8 +244,8 @@ function updateCam(dt) {
 }
 
 /* ---------- traffic: vehicles live on a road graph, keep to a lane, turn at junctions, U-turn at dead ends ---------- */
-const ROAD_AX = { 'plate-road-straight-x': 'x', 'plate-road-straight-y': 'y' };
-const ROADISH = new Set(['plate-road-straight-x', 'plate-road-straight-y', 'plate-crosswalk', 'plate-roundabout', 'plate-road-corner', 'plate-road-cross']);
+const ROAD_AX = { 'plate-road-straight-x': 'x', 'plate-road-straight-y': 'y', 'plate-road-bike-x': 'x', 'plate-road-bike-y': 'y', 'bridge-deck-x': 'x', 'bridge-deck-y': 'y' };
+const ROADISH = new Set(['plate-road-straight-x', 'plate-road-straight-y', 'plate-road-bike-x', 'plate-road-bike-y', 'bridge-deck-x', 'bridge-deck-y', 'plate-crosswalk', 'plate-roundabout', 'plate-road-corner', 'plate-road-cross']);
 const keyOf = (i, j) => i + ',' + j;
 const anchorCell = p => { const q = p.home || p, a = q.x / DX, b = (q.y + p.h / 2 - 14) / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
 const plateCell = p => { const a = p.x / DX, b = p.y / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
@@ -226,8 +268,9 @@ function planMotion() {
   roadMap = new Map(); railMap = new Map(); agents = [];
   const rails = new Set(), blocked = new Set();
   for (const p of pieces) {
-    if (p.layer === 0) { const [i, j] = plateCell(p); if (ROADISH.has(p.id)) roadMap.set(keyOf(i, j), ROAD_AX[p.id] || 'xy'); else if (p.id === 'plate-rail') rails.add(keyOf(i, j)); }
-    else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig') blocked.add(keyOf(...anchorCell(p)));
+    if (p.id === 'bridge-deck-x' || p.id === 'bridge-deck-y') { const a = p.x / DX, b = (p.y + p.h / 2 - 64) / DY, i = Math.round((a + b) / 2), j = Math.round((b - a) / 2); roadMap.set(keyOf(i, j), ROAD_AX[p.id]); }
+    else if (p.layer === 0) { const [i, j] = plateCell(p); if (ROADISH.has(p.id)) roadMap.set(keyOf(i, j), ROAD_AX[p.id] || 'xy'); else if (p.id === 'plate-rail') rails.add(keyOf(i, j)); }
+    else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig' && p.kind !== 'ferry' && p.id !== 'street-lamp') blocked.add(keyOf(...anchorCell(p)));
   }
   for (const k of rails) { const [i, j] = k.split(',').map(Number); railMap.set(k, rails.has(keyOf(i + 1, j)) || rails.has(keyOf(i - 1, j)) ? 'x' : rails.has(keyOf(i, j + 1)) || rails.has(keyOf(i, j - 1)) ? 'y' : 'x'); }
   for (const k of blocked) { roadMap.delete(k); railMap.delete(k); }       // anything built on a road closes it
@@ -237,7 +280,7 @@ function planMotion() {
     const rail = head === 'train' || head === 'tram', map = rail ? railMap : roadMap, [i, j] = anchorCell(p), d = DIR_OF[suf];
     if (!allows(map.get(keyOf(i, j)), d)) continue;                         // parked in a lot, not on a road
     const [lo, hi] = SPEEDS[head] || [.8, 1];
-    const a = { p, map, rail, base, i, j, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
+    const a = { p, map, rail, base, lane: head === 'bike' ? .4 : LANE, i, j, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
     choose(a); p.ag = a; agents.push(a);
   }
 }
@@ -245,11 +288,11 @@ const bez2 = (P0, P1, P2, u) => { const v = 1 - u; return [v * v * P0[0] + 2 * v
 const bez3 = (P0, c1, c2, P3, u) => { const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u; return [a * P0[0] + b * c1[0] + c * c2[0] + d * P3[0], a * P0[1] + b * c1[1] + c * c2[1] + d * P3[1]]; };
 function pathPos(a) {
   const C = [a.i, a.j], u = a.u, di = a.din, dout = a.dout, od = rot90(di), oo = rot90(dout);
-  const P0 = [C[0] - di[0] * .5 + od[0] * LANE, C[1] - di[1] * .5 + od[1] * LANE];
+  const P0 = [C[0] - di[0] * .5 + od[0] * a.lane, C[1] - di[1] * .5 + od[1] * a.lane];
   if (a.type === 'straight') return [P0[0] + di[0] * u, P0[1] + di[1] * u, di];
-  if (a.type === 'turn') { const P2 = [C[0] + dout[0] * .5 + oo[0] * LANE, C[1] + dout[1] * .5 + oo[1] * LANE], P1 = di[0] ? [P2[0], P0[1]] : [P0[0], P2[1]]; const q = bez2(P0, P1, P2, u); return [q[0], q[1], u < .5 ? di : dout]; }
-  if (a.type === 'uturn') { const P3 = [C[0] - di[0] * .5 + oo[0] * LANE, C[1] - di[1] * .5 + oo[1] * LANE], c1 = [P0[0] + di[0] * .95, P0[1] + di[1] * .95], c2 = [P3[0] + di[0] * .95, P3[1] + di[1] * .95]; const q = bez3(P0, c1, c2, P3, u); return [q[0], q[1], u < .3 ? di : u < .7 ? oo : dout]; }
-  const Pm = [C[0] + di[0] * .15 + od[0] * LANE, C[1] + di[1] * .15 + od[1] * LANE], P2 = [C[0] - di[0] * .5 + oo[0] * LANE, C[1] - di[1] * .5 + oo[1] * LANE];   // bounce (rail terminus)
+  if (a.type === 'turn') { const P2 = [C[0] + dout[0] * .5 + oo[0] * a.lane, C[1] + dout[1] * .5 + oo[1] * a.lane], P1 = di[0] ? [P2[0], P0[1]] : [P0[0], P2[1]]; const q = bez2(P0, P1, P2, u); return [q[0], q[1], u < .5 ? di : dout]; }
+  if (a.type === 'uturn') { const P3 = [C[0] - di[0] * .5 + oo[0] * a.lane, C[1] - di[1] * .5 + oo[1] * a.lane], c1 = [P0[0] + di[0] * .95, P0[1] + di[1] * .95], c2 = [P3[0] + di[0] * .95, P3[1] + di[1] * .95]; const q = bez3(P0, c1, c2, P3, u); return [q[0], q[1], u < .3 ? di : u < .7 ? oo : dout]; }
+  const Pm = [C[0] + di[0] * .15 + od[0] * a.lane, C[1] + di[1] * .15 + od[1] * a.lane], P2 = [C[0] - di[0] * .5 + oo[0] * a.lane, C[1] - di[1] * .5 + oo[1] * a.lane];   // bounce (rail terminus)
   return u < .5 ? [lerp(P0[0], Pm[0], u * 2), lerp(P0[1], Pm[1], u * 2), di] : [lerp(Pm[0], P2[0], (u - .5) * 2), lerp(Pm[1], P2[1], (u - .5) * 2), dout];
 }
 function stepAgents(dt) {
@@ -259,7 +302,7 @@ function stepAgents(dt) {
     let sp = a.speed;
     for (const b of agents) {                                                // keep a gap to whoever is ahead in the same direction
       if (b === a) continue; const dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], fwd = dx * a.hd[0] + dy * a.hd[1];
-      if (fwd > .08 && fwd < .62 && Math.abs(dx * a.hd[1] - dy * a.hd[0]) < .3 && b.hd[0] * a.hd[0] + b.hd[1] * a.hd[1] > .5) { sp = 0; break; }
+      if (fwd > .08 && fwd < .62 && Math.abs(dx * a.hd[1] - dy * a.hd[0]) < .16 && b.hd[0] * a.hd[0] + b.hd[1] * a.hd[1] > .5) { sp = 0; break; }
     }
     const prev = a.u; a.u += sp * dt / LEN[a.type];
     if (a.type === 'bounce' && prev < .5 && a.u >= .5) { a.u = .5; a.wait = 1.6 + hash(a.p.uid) * 1.4; }
@@ -299,6 +342,17 @@ function animate(p, t) {
         oy += Math.sin(t * 14 + ph) * .8; rot += Math.sin(t * 9 + ph) * .002; break;
       }
       case 'fig': { const w = Math.sin(t * 1.7 + ph); rot += w * .014; oy -= Math.abs(w) * 1.6; ox += Math.sin(t * .6 + ph) * 3; break; }
+      case 'ferry': {
+        const [i0, j0, i1, j1, f0] = p.rt, D = Math.hypot(i1 - i0, j1 - j0), sp = .42, dw = 6, run = D / sp, T = 2 * (run + dw);
+        let q = (t + f0 * T) % T, u;
+        if (q < dw) u = 0; else if (q < dw + run) u = (q - dw) / run; else if (q < 2 * dw + run) u = 1; else u = 1 - (q - 2 * dw - run) / run;
+        u = u * u * (3 - 2 * u);
+        const ci = lerp(i0, i1, u), cj = lerp(j0, j1, u);
+        p.x = (ci - cj) * DX; p.y = (ci + cj) * DY - p.h / 2 + 14; p.dyn = (ci + cj) * 10 + 5;
+        oy += Math.sin(t * 1.3 + ph) * 3.5; rot += Math.sin(t + ph) * .014;
+        if (u > .02 && u < .98 && Math.random() < .05) puff(p.x, p.y + p.h / 2 - 14, 1);
+        break;
+      }
       case 'boat': oy += Math.sin(t * 1.3 + ph) * 4; rot += Math.sin(t * 1 + ph) * .022; ox += Math.sin(t * .35 + ph) * 16; break;
       case 'sway': rot += Math.sin(t * 1.1 + ph + p.x * .002) * .018; break;
       case 'cloud': ox += Math.sin(t * .07 + ph) * 240; oy += Math.sin(t * .5 + ph) * 5; break;
@@ -414,22 +468,40 @@ function stepClock(dt) {
   else if (auto && motionOn) clock = (clock + dt * 24 / DAY_SECONDS) % 24;
 }
 
-/* ---------- lit windows: warm light masks cut out of each building sprite at night ---------- */
-const lightMasks = new Map(); let maskBudget = 0;
-const NO_LIGHT = /^(plate-|tree|bush|plant|flowerbed|cloud|fig-|sailboat|rock|hot-air|sky-whale|floating|icon-|palm|bird|mountain|volcano|beach|bench|trash|mailbox)/;
-function lightMaskFor(p) {
-  if (p.layer === 0 || NO_LIGHT.test(p.id)) return null;
-  const im = p.im; let m = lightMasks.get(im); if (m !== undefined) return m;
+/* ---------- lit windows: every window is its own little light that switches on and off through the evening ---------- */
+const LIGHT_OK = /^(bld-|house-|store-front|kiosk|market-stall|membership-hub|lifeguard-hut|ferry-boat|bus-stop)/;
+const GROUPS = 6, GCOL = [[255, 206, 112], [255, 196, 96], [255, 232, 176], [255, 210, 128], [255, 182, 120], [160, 204, 255]];
+const winInfo = new Map(); let maskBudget = 0;
+const isLit = (r, g, b) => (r > 236 && g > 214 && b > 130 && b < 205 && r - b > 55) || (b >= 232 && g >= 203 && g <= 236 && r >= 95 && r <= 185 && g - r >= 35);   // warm lit bricks, or glass panes
+function windowsFor(p) {
+  if (p.layer === 0 || !LIGHT_OK.test(p.id)) return null;
+  const im = p.im; let m = winInfo.get(im); if (m !== undefined) return m;
   if (maskBudget <= 0) return null; maskBudget--;
-  const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(im, 0, 0); const id = x.getImageData(0, 0, w, h), d = id.data; let n = 0;
-  for (let q = 0; q < d.length; q += 4) {
-    const r = d[q], g = d[q + 1], b = d[q + 2], al = d[q + 3];
-    if (al > 200 && r > 236 && g > 214 && b > 130 && b < 205 && r - b > 55) { d[q] = 255; d[q + 1] = 214; d[q + 2] = 120; d[q + 3] = 255; n++; } else d[q + 3] = 0;
+  const w = Math.max(8, im.naturalWidth >> 1), h = Math.max(8, im.naturalHeight >> 1), c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, lit = new Uint8Array(w * h), lab = new Int32Array(w * h); let n = 0;
+  for (let q = 0, k = 0; q < d.length; q += 4, k++) if (d[q + 3] > 200 && isLit(d[q], d[q + 1], d[q + 2])) { lit[k] = 1; n++; }
+  if (n < 12) { winInfo.set(im, null); return null; }
+  const grp = new Uint8Array(w * h), stack = []; let comp = 0;
+  for (let k0 = 0; k0 < w * h; k0++) {                                  // connected components = single windows
+    if (!lit[k0] || lab[k0]) continue; comp++; stack.length = 0; stack.push(k0); lab[k0] = comp; const cells = []; let sx = 0, sy = 0;
+    while (stack.length) { const k = stack.pop(); cells.push(k); const px = k % w, py = (k / w) | 0; sx += px; sy += py;
+      for (const nk of [k - 1, k + 1, k - w, k + w]) if (nk >= 0 && nk < w * h && lit[nk] && !lab[nk] && Math.abs((nk % w) - px) <= 1) { lab[nk] = comp; stack.push(nk); } }
+    if (cells.length > 220) for (const k of cells) grp[k] = Math.floor(hash('b' + ((k % w) >> 3) + '_' + (((k / w) | 0) >> 3)) * GROUPS);   // big lit facades: split into blocks
+    else { const g = Math.floor(hash('w' + Math.round(sx / cells.length) + '_' + Math.round(sy / cells.length)) * GROUPS); for (const k of cells) grp[k] = g; }
   }
-  if (n < 6) { lightMasks.set(im, null); return null; }
-  x.putImageData(id, 0, 0); lightMasks.set(im, c); return c;
+  const out = [];
+  for (let g = 0; g < GROUPS; g++) {
+    const gc = document.createElement('canvas'); gc.width = w; gc.height = h; const gx = gc.getContext('2d'), id = gx.createImageData(w, h); let cnt = 0;
+    for (let k = 0; k < w * h; k++) if (lit[k] && grp[k] === g) { const q = k * 4; id.data[q] = GCOL[g][0]; id.data[q + 1] = GCOL[g][1]; id.data[q + 2] = GCOL[g][2]; id.data[q + 3] = 255; cnt++; }
+    if (cnt) { gx.putImageData(id, 0, 0); out.push({ g, c: gc }); }
+  }
+  winInfo.set(im, out); return out;
 }
+// how many windows are lit at a given hour: busy evenings, quieter late night, a few early risers
+const OCC = [[0, .24], [2, .12], [4, .07], [5.5, .16], [6.6, .5], [8, .3], [10, 0], [16.5, 0], [17.5, .35], [19, .8], [22, .85], [23.2, .5], [24, .24]];
+function occupancy(h) { let i = 0; while (i < OCC.length - 2 && h >= OCC[i + 1][0]) i++; const A = OCC[i], B = OCC[i + 1]; return lerp(A[1], B[1], clamp((h - A[0]) / (B[0] - A[0]), 0, 1)); }
+const lightBuf = document.createElement('canvas'), lbx = lightBuf.getContext('2d'), bloomA = document.createElement('canvas'), bax = bloomA.getContext('2d'), bloomB = document.createElement('canvas'), bbx = bloomB.getContext('2d');
 
 /* ---------- render ---------- */
 function resize() {
@@ -439,7 +511,7 @@ function resize() {
 function frame(ms) {
   const t = ms / 1000, dt = Math.min(.05, t - now || .016); now = t;
   if (!t0) t0 = t;
-  stepClock(dt); maskBudget = 3; if (motionOn) stepAgents(dt);
+  stepClock(dt); if (motionOn) stepAgents(dt);
   if (now - (frame.lastClk || 0) > .5) { frame.lastClk = now; const hh = Math.floor(clock), mm = Math.floor((clock - hh) * 60); $('#clk').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); const ph = phaseOf(clock); document.querySelectorAll('#tod button').forEach((b, n) => b.classList.toggle('on', n === ph)); }
   updateCam(dt);
   const col = todColors();
@@ -484,17 +556,41 @@ function frame(ms) {
     const glow = (sx, sy, r, c, k) => { const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); gg.addColorStop(0, `rgba(${c},${k * a})`); gg.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = gg; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); };
     for (const p of vis) {
       const o = p.a;
-      const lm = z > .1 ? lightMaskFor(p) : null;
-      if (lm) { const [bx, by] = w2s(p.x + o.ox, p.y + o.oy + p.h / 2), lw = p.w * z * o.sc * o.sx, lh = p.h * z * o.sc; ctx.save(); ctx.translate(bx, by); if (o.rot) ctx.rotate(o.rot); ctx.globalAlpha = a * (.82 + .18 * Math.sin(t * .8 + p.ph)); ctx.shadowColor = 'rgba(255,190,80,.95)'; ctx.shadowBlur = 9 * DPR * Math.min(1, z * 3); ctx.drawImage(lm, -lw / 2, -lh, lw, lh); ctx.restore(); }
       if (p.id === 'street-lamp' || p.id === 'lighthouse' || p.id === 'traffic-light') {
         const [sx, sy] = w2s(p.x + o.ox, p.y + o.oy - p.h * (p.id === 'lighthouse' ? .38 : .36));
         glow(sx, sy, (p.id === 'lighthouse' ? 150 : 90) * z, p.id === 'traffic-light' ? '240,57,127' : '255,200,90', .7);
-      } else if (p.kind === 'mover' && p.id.split('-')[0] !== 'bike') {
-        const dir = p.id.endsWith('-R') ? 1 : -1, [sx, sy] = w2s(p.x + o.ox + dir * DX * .38, p.y + o.oy + p.h * .1 + DY * .3);
+      } else if (p.kind === 'mover') {
+        const hd = p.ag ? p.ag.hd : DIR_OF[p.id.match(/-(UL|UR|L|R)$/)[1]], [sx, sy] = w2s(p.x + o.ox + (hd[0] - hd[1]) * DX * .38, p.y + o.oy + p.h * .1 + (hd[0] + hd[1]) * DY * .3 );
         glow(sx, sy, 70 * z, '255,226,150', .75);
       }
     }
     ctx.globalCompositeOperation = 'source-over';
+  }
+  // window lights: drawn into a buffer, then bloomed
+  const dark = clamp(col.night * 1.25, 0, 1), occ = occupancy(clock);
+  if (dark > .03 && z > .09) {
+    maskBudget = 3;
+    const bw = Math.ceil(W * DPR), bh = Math.ceil(H * DPR);
+    if (lightBuf.width !== bw || lightBuf.height !== bh) { lightBuf.width = bw; lightBuf.height = bh; bloomA.width = Math.ceil(bw / 5); bloomA.height = Math.ceil(bh / 5); bloomB.width = Math.ceil(bw / 14); bloomB.height = Math.ceil(bh / 14); }
+    lbx.setTransform(1, 0, 0, 1, 0, 0); lbx.clearRect(0, 0, bw, bh); lbx.setTransform(DPR, 0, 0, DPR, 0, 0); let any = false;
+    for (const p of vis) {
+      const wi = windowsFor(p); if (!wi) continue; const o = p.a;
+      const [bx, by] = w2s(p.x + o.ox, p.y + o.oy + p.h / 2), lw = p.w * z * o.sc * o.sx, lh = p.h * z * o.sc;
+      lbx.save(); lbx.translate(bx, by); if (o.rot) lbx.rotate(o.rot);
+      for (const { g, c } of wi) {
+        const th = ((p.th || (p.th = [])))[g] ?? (p.th[g] = hash(p.uid + 'g' + g)); const thx = th + .11 * Math.sin(clock * 1.7 + g * 2.1 + p.ph);               // each window has its own habits
+        let a = clamp((occ - thx) / .07 + .5, 0, 1) * dark; if (a <= .01) continue;
+        if (g === 5) a *= .72 + .28 * Math.sin(t * 11 + p.ph * 3) * Math.sin(t * 3.7 + p.ph);           // a television flickering
+        lbx.globalAlpha = a; lbx.drawImage(c, -lw / 2, -lh, lw, lh); any = true;
+      }
+      lbx.restore();
+    }
+    if (any) {
+      ctx.globalAlpha = .92; ctx.drawImage(lightBuf, 0, 0, W, H); ctx.globalAlpha = 1;
+      bax.clearRect(0, 0, bloomA.width, bloomA.height); bax.drawImage(lightBuf, 0, 0, bloomA.width, bloomA.height);
+      bbx.clearRect(0, 0, bloomB.width, bloomB.height); bbx.drawImage(bloomA, 0, 0, bloomB.width, bloomB.height);
+      ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .45; ctx.drawImage(bloomA, 0, 0, W, H); ctx.globalAlpha = .55; ctx.drawImage(bloomB, 0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
   }
   // stud particles
   for (const q of particles) {
