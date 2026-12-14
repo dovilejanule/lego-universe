@@ -165,7 +165,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj] = await Promise.all([fetch('data/world.json?v=3').then(r => r.json()), fetch('data/catalog.json?v=3').then(r => r.json())]);
+  const [wj, cj] = await Promise.all([fetch('data/world.json?v=4').then(r => r.json()), fetch('data/catalog.json?v=4').then(r => r.json())]);
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || [];
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
   const list = [...need]; let done = 0;
@@ -270,17 +270,26 @@ function planMotion() {
   for (const p of pieces) {
     if (p.id === 'bridge-deck-x' || p.id === 'bridge-deck-y') { const a = p.x / DX, b = (p.y + p.h / 2 - 64) / DY, i = Math.round((a + b) / 2), j = Math.round((b - a) / 2); roadMap.set(keyOf(i, j), ROAD_AX[p.id]); }
     else if (p.layer === 0) { const [i, j] = plateCell(p); if (ROADISH.has(p.id)) roadMap.set(keyOf(i, j), ROAD_AX[p.id] || 'xy'); else if (p.id === 'plate-rail') rails.add(keyOf(i, j)); }
-    else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig' && p.kind !== 'ferry' && p.id !== 'street-lamp') blocked.add(keyOf(...anchorCell(p)));
+    else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig' && p.kind !== 'ferry' && p.id !== 'street-lamp' && !p.id.startsWith('bridge-')) blocked.add(keyOf(...anchorCell(p)));
   }
   for (const k of rails) { const [i, j] = k.split(',').map(Number); railMap.set(k, rails.has(keyOf(i + 1, j)) || rails.has(keyOf(i - 1, j)) ? 'x' : rails.has(keyOf(i, j + 1)) || rails.has(keyOf(i, j - 1)) ? 'y' : 'x'); }
   for (const k of blocked) { roadMap.delete(k); railMap.delete(k); }       // anything built on a road closes it
+  const taken = new Set();
   for (const p of pieces) {
     if (p.kind !== 'mover') continue; p.ag = null;
     const head = p.id.split('-')[0], suf = p.id.match(/-(UL|UR|L|R)$/)[1], base = p.id.replace(/-(UL|UR|L|R)$/, '');
     const rail = head === 'train' || head === 'tram', map = rail ? railMap : roadMap, [i, j] = anchorCell(p), d = DIR_OF[suf];
-    if (!allows(map.get(keyOf(i, j)), d)) continue;                         // parked in a lot, not on a road
+    let ci = i, cj = j;
+    if (!allows(map.get(keyOf(i, j)), d) || taken.has(keyOf(i, j))) {        // not on a road: move it to the nearest road cell that suits its heading
+      let best = null, bd = 1e9;
+      for (let r = 1; r <= 14 && !best; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const k = keyOf(i + a, j + b);
+        if (taken.has(k) || !allows(map.get(k), d)) continue; const dd = a * a + b * b; if (dd < bd) { bd = dd; best = [i + a, j + b]; } }
+      if (!best) continue; [ci, cj] = best;
+    }
+    taken.add(keyOf(ci, cj));
     const [lo, hi] = SPEEDS[head] || [.8, 1];
-    const a = { p, map, rail, base, lane: head === 'bike' ? .4 : LANE, i, j, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
+    const a = { p, map, rail, base, lane: head === 'bike' ? .4 : LANE, i: ci, j: cj, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
     choose(a); p.ag = a; agents.push(a);
   }
 }
@@ -299,7 +308,7 @@ function stepAgents(dt) {
   for (const a of agents) { const q = pathPos(a); a.pos = [q[0], q[1]]; a.hd = q[2]; }
   for (const a of agents) {
     if (a.wait > 0) { a.wait -= dt; continue; }
-    let sp = a.speed;
+    let sp = a.speed * (a.type === 'straight' ? 1 : a.type === 'turn' ? .72 : .55);
     for (const b of agents) {                                                // keep a gap to whoever is ahead in the same direction
       if (b === a) continue; const dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], fwd = dx * a.hd[0] + dy * a.hd[1];
       if (fwd > .08 && fwd < .62 && Math.abs(dx * a.hd[1] - dy * a.hd[0]) < .16 && b.hd[0] * a.hd[0] + b.hd[1] * a.hd[1] > .5) { sp = 0; break; }
@@ -335,11 +344,13 @@ function animate(p, t) {
       case 'cloudplate': oy += Math.sin(t * .6 + ph) * 5; break;
       case 'mover': {
         const g = p.ag;
-        if (!g) { oy += Math.sin(t * 22 + ph) * .5; break; }                  // parked: engine idling
+        if (!g) { oy += p.h * .16; break; }
         const sid = g.base + '-' + SUFFIX[g.hd[0] + ',' + g.hd[1]], m = catById[sid];
         if (m && p.spr !== sid) { p.spr = sid; p.im = imgs[m.img]; p.w = m.w; p.h = m.h; }
         p.x = (g.pos[0] - g.pos[1]) * DX; p.y = (g.pos[0] + g.pos[1]) * DY - p.h / 2 + 14; p.dyn = (g.pos[0] + g.pos[1]) * 10 + 5;
-        oy += Math.sin(t * 14 + ph) * .8; rot += Math.sin(t * 9 + ph) * .002; break;
+        oy += p.h * .16;                                                       // sit the wheels on the road
+        if (g.type === 'turn' || g.type === 'uturn') rot += (g.din[0] * g.dout[1] - g.din[1] * g.dout[0]) * .06 * Math.sin(g.u * Math.PI);   // lean into the bend
+        break;
       }
       case 'fig': { const w = Math.sin(t * 1.7 + ph); rot += w * .014; oy -= Math.abs(w) * 1.6; ox += Math.sin(t * .6 + ph) * 3; break; }
       case 'ferry': {
@@ -469,7 +480,7 @@ function stepClock(dt) {
 }
 
 /* ---------- lit windows: every window is its own little light that switches on and off through the evening ---------- */
-const LIGHT_OK = /^(bld-|house-|store-front|kiosk|market-stall|membership-hub|lifeguard-hut|ferry-boat|bus-stop)/;
+const LIGHT_OK = /^(bld-|house-|room-|store-front|kiosk|market-stall|membership-hub|lifeguard-hut|ferry-boat|bus-stop)/;
 const GROUPS = 6, GCOL = [[255, 206, 112], [255, 196, 96], [255, 232, 176], [255, 210, 128], [255, 182, 120], [160, 204, 255]];
 const winInfo = new Map(); let maskBudget = 0;
 const isLit = (r, g, b) => (r > 236 && g > 214 && b > 130 && b < 205 && r - b > 55) || (b >= 232 && g >= 203 && g <= 236 && r >= 95 && r <= 185 && g - r >= 35);   // warm lit bricks, or glass panes
@@ -536,6 +547,10 @@ function frame(ms) {
     if (a.rot) ctx.rotate(a.rot);
     if (p.hov > .02) { ctx.shadowColor = 'rgba(255,194,58,' + (.95 * p.hov) + ')'; ctx.shadowBlur = 26 * p.hov; }
     if (p === selected && !buildMode) { ctx.shadowColor = 'rgba(240,57,127,.95)'; ctx.shadowBlur = 22; }
+    if (p.kind === 'mover') {
+      const hd = p.ag ? p.ag.hd : DIR_OF[p.id.match(/-(UL|UR|L|R)$/)[1]];
+      ctx.save(); ctx.rotate(hd[0] ? .46 : -.46); ctx.fillStyle = 'rgba(18,28,60,.30)'; ctx.beginPath(); ctx.ellipse(0, -sh * (hd[0] ? .15 : .15) / Math.cos(.46), sw * .33, sw * .15, 0, 0, 6.283); ctx.fill(); ctx.restore();
+    }
     ctx.drawImage(p.im, -sw / 2, -sh, sw, sh);
     ctx.restore();
     vis.push(p);
