@@ -1,0 +1,491 @@
+{
+ "cards": {
+  "lt_degree": {
+   "kick": "Where it started",
+   "title": "Marketing degree",
+   "years": "Lithuania",
+   "lines": [
+    "Studied marketing at university in Lithuania.",
+    "The foundation for thinking about people, brands and what makes them choose."
+   ]
+  },
+  "lt_web": {
+   "kick": "Self-taught",
+   "title": "Teaching myself web design",
+   "years": "Lithuania",
+   "lines": [
+    "While studying, I got curious about web design and learned it on my own.",
+    "It turned into a wish to learn more, which meant moving abroad."
+   ]
+  },
+  "ferry_dk": {
+   "kick": "The big move",
+   "title": "Lithuania to Denmark",
+   "years": "",
+   "lines": [
+    "I wanted to learn more about design, so I moved to Denmark.",
+    "The longest journey on this map."
+   ]
+  },
+  "ferry_rm": {
+   "kick": "A new chapter",
+   "title": "Zendesk to Remote",
+   "years": "2025",
+   "lines": [
+    "After ten years at Zendesk, I crossed over to Remote as a product design manager."
+   ]
+  },
+  "dk_uni": {
+   "kick": "Education",
+   "title": "University: concept development",
+   "years": "Denmark",
+   "lines": [
+    "Studied concept development at university in Denmark.",
+    "I studied and worked at the same time, at AW Media."
+   ]
+  },
+  "dk_both": {
+   "kick": "Study + work",
+   "title": "Studying while working",
+   "years": "2013 – 2015",
+   "lines": [
+    "University by day or night, the agency in between: two paths, one avenue."
+   ]
+  },
+  "aw_hq": {
+   "kick": "Role · Head of design",
+   "title": "AW Media",
+   "years": "2013 – 2015 · Copenhagen",
+   "lines": [
+    "Managed the design department and the collaboration with clients.",
+    "Focused on online marketing strategies and campaigns."
+   ],
+   "team": "My first design team"
+  },
+  "aw_camp": {
+   "kick": "Achievement",
+   "title": "Campaigns",
+   "years": "AW Media",
+   "lines": [
+    "Landing pages, banner campaigns and microsites for online marketing."
+   ]
+  },
+  "aw_sites": {
+   "kick": "Achievement",
+   "title": "Websites for internal products",
+   "years": "AW Media",
+   "lines": [
+    "Designed and developed websites for the company’s own products."
+   ]
+  },
+  "zd_pd": {
+   "kick": "Role · Product designer · individual contributor",
+   "title": "Zendesk",
+   "years": "2015 – 2017 · Copenhagen",
+   "lines": [
+    "Product design on knowledge management."
+   ]
+  },
+  "zd_spd": {
+   "kick": "Role · Senior product designer · individual contributor",
+   "title": "Zendesk",
+   "years": "2017 – 2020 · Copenhagen",
+   "lines": [
+    "Senior product design on knowledge management."
+   ]
+  },
+  "zd_lead": {
+   "kick": "Role · Lead product designer · individual contributor",
+   "title": "Zendesk",
+   "years": "2020 – 2021 · Copenhagen",
+   "lines": [
+    "Set the knowledge management vision.",
+    "Redesigned the information architecture of Zendesk Guide.",
+    "Ran user research, unmoderated usability tests and discovery research."
+   ]
+  },
+  "zd_mgr": {
+   "kick": "Role · Product design manager",
+   "title": "Zendesk, Knowledge management",
+   "years": "2021 – 2023 · Copenhagen",
+   "lines": [
+    "The step from individual contributor to manager: moved from lead designer into management and directly managed 3 product designers.",
+    "Coached designers and aligned product and engineering management with design-led roadmaps."
+   ],
+   "team": "3 designers"
+  },
+  "zd_ia": {
+   "kick": "Achievement",
+   "title": "Guide information architecture",
+   "years": "2020 – 2021",
+   "lines": [
+    "Knowledge management vision and a redesigned information architecture for Zendesk Guide."
+   ]
+  },
+  "zd_blocks": {
+   "kick": "Achievement",
+   "title": "Modular content blocks",
+   "years": "2020 – 2021",
+   "lines": [
+    "Introduced modular content blocks to the knowledge experience."
+   ]
+  },
+  "zd_research": {
+   "kick": "Achievement",
+   "title": "Research that shaped the work",
+   "years": "2020 – 2021",
+   "lines": [
+    "Unmoderated usability tests and discovery research behind the knowledge roadmap."
+   ]
+  },
+  "zd_self": {
+   "kick": "Achievement",
+   "title": "Self-service and theming",
+   "years": "2020 – 2021",
+   "lines": [
+    "Reworked the self-service and theming portal experience and UI."
+   ]
+  },
+  "zd_team_km": {
+   "kick": "Leadership scale",
+   "title": "A team of 3",
+   "years": "2021 – 2023",
+   "lines": [
+    "Three product designers on knowledge management and self-service."
+   ]
+  },
+  "zd_wfm_mgr": {
+   "kick": "Role · Product design manager",
+   "title": "Zendesk, Workforce management",
+   "years": "2023 – 2024 · Copenhagen",
+   "lines": [
+    "Built the product design team after the Tymeshift acquisition (now Zendesk WFM).",
+    "Hired and grew 5 product designers across Berlin, Lisbon and Kraków.",
+    "Brought a UX researcher and a content designer into the product and development team.",
+    "Set up user-centric design processes and argued for research and healthier planning cycles."
+   ],
+   "team": "5 designers + researcher + content designer"
+  },
+  "zd_wfm_sr": {
+   "kick": "Role · Senior product design manager",
+   "title": "Zendesk, WFM and Quality assurance",
+   "years": "2024 – Apr 2025 · Copenhagen",
+   "lines": [
+    "Integrated Klaus (now Zendesk QA) into the WEM design organisation.",
+    "Managed 5 direct reports plus 3 designers from Klaus: 2 individual contributors and a design manager.",
+    "Worked with other design managers on JTBD practices and on unifying global navigation and visual aesthetics."
+   ],
+   "team": "5 + 3 · managing a manager"
+  },
+  "zd_tyme": {
+   "kick": "Achievement",
+   "title": "Tymeshift team build",
+   "years": "2023 – 2024",
+   "lines": [
+    "A new design team in three cities, hired and grown after an acquisition."
+   ]
+  },
+  "zd_klaus": {
+   "kick": "Achievement",
+   "title": "Klaus / Zendesk QA integration",
+   "years": "2024 – 2025",
+   "lines": [
+    "Brought an acquired quality-assurance product and its designers into the WEM design organisation."
+   ]
+  },
+  "zd_org": {
+   "kick": "Achievement",
+   "title": "Redesigning the design organisation",
+   "years": "2024 – 2025",
+   "lines": [
+    "UX designers moved towards product designer roles, and UI designers were separated out for visual design."
+   ]
+  },
+  "zd_jtbd": {
+   "kick": "Achievement",
+   "title": "Jobs-to-be-done practice",
+   "years": "2024 – 2025",
+   "lines": [
+    "Worked with other design managers on JTBD practices."
+   ]
+  },
+  "zd_change": {
+   "kick": "Leadership",
+   "title": "Change management",
+   "years": "Zendesk",
+   "lines": [
+    "Led change through acquisitions and a reorganised design organisation."
+   ]
+  },
+  "zd_lang": {
+   "kick": "Leadership",
+   "title": "Design direction and design language",
+   "years": "Zendesk",
+   "lines": [
+    "Led design direction and influenced product integration and the shared design language across products.",
+    "Worked on unifying global navigation and visual aesthetics."
+   ]
+  },
+  "zd_team_a": {
+   "kick": "Leadership scale",
+   "title": "A team of 5, plus research and content",
+   "years": "2023 – 2024",
+   "lines": [
+    "Five product designers across Berlin, Lisbon and Kraków, with a UX researcher and a content designer."
+   ]
+  },
+  "zd_team_b": {
+   "kick": "Leadership scale",
+   "title": "Klaus team: 2 designers and a manager",
+   "years": "2024 – 2025",
+   "lines": [
+    "Two individual contributors and a design manager joined from Klaus, on top of 5 direct reports."
+   ]
+  },
+  "rm_hq": {
+   "kick": "Role · Product design manager",
+   "title": "Remote",
+   "years": "May 2025 – now · Copenhagen",
+   "lines": [
+    "Leads and manages product designers across 7 business areas.",
+    "Also oversees the Design systems team.",
+    "Currently leading a platform redesign: navigation, dashboard, inbox and personalization."
+   ],
+   "team": "7 business areas + Design systems"
+  },
+  "rm_a1": {
+   "kick": "Business area",
+   "title": "Platform experience",
+   "years": "Remote",
+   "lines": [
+    "Navigation, dashboard, inbox and personalization."
+   ]
+  },
+  "rm_a2": {
+   "kick": "Business area",
+   "title": "AI agents",
+   "years": "Remote",
+   "lines": [
+    "A unified AI vision and framework, and a shared visual identity for AI."
+   ]
+  },
+  "rm_a3": {
+   "kick": "Business area",
+   "title": "Reporting & Analytics",
+   "years": "Remote",
+   "lines": [
+    "Designers on this area are part of the team I lead."
+   ]
+  },
+  "rm_a4": {
+   "kick": "Business area",
+   "title": "Workflow engine (Automations)",
+   "years": "Remote",
+   "lines": [
+    "Helped set the Automations vision."
+   ]
+  },
+  "rm_a5": {
+   "kick": "Business area",
+   "title": "Employee lifecycle",
+   "years": "Remote",
+   "lines": [
+    "Designers on this area are part of the team I lead."
+   ]
+  },
+  "rm_a6": {
+   "kick": "Business area",
+   "title": "Identity & access management",
+   "years": "Remote",
+   "lines": [
+    "Designers on this area are part of the team I lead."
+   ]
+  },
+  "rm_a7": {
+   "kick": "Business area",
+   "title": "Mobile experience",
+   "years": "Remote",
+   "lines": [
+    "Designers on this area are part of the team I lead."
+   ]
+  },
+  "rm_ds": {
+   "kick": "Team",
+   "title": "Design systems",
+   "years": "Remote",
+   "lines": [
+    "The Design systems team, overseen alongside the 7 business areas."
+   ]
+  },
+  "rm_ai": {
+   "kick": "Achievement",
+   "title": "Remote AI vision and framework",
+   "years": "2025",
+   "lines": [
+    "Principles, widgets, user flows and a behaviour playbook for AI across the product."
+   ]
+  },
+  "rm_aiid": {
+   "kick": "Achievement",
+   "title": "A visual identity for AI",
+   "years": "2025",
+   "lines": [
+    "Components, colours, voice and tone, shared across teams."
+   ]
+  },
+  "rm_auto": {
+   "kick": "Achievement",
+   "title": "Automations vision",
+   "years": "2025",
+   "lines": [
+    "Helped set the vision for the workflow engine."
+   ]
+  },
+  "rm_plat": {
+   "kick": "Achievement · in progress",
+   "title": "Platform redesign",
+   "years": "2025 – now",
+   "lines": [
+    "Navigation, dashboard, inbox and personalization."
+   ]
+  },
+  "sk_lead": {
+   "kick": "Skill",
+   "title": "Design influence",
+   "years": "",
+   "lines": [
+    "Shaping product and design decisions beyond my own team, for example through product integration and a shared design language."
+   ]
+  },
+  "sk_change": {
+   "kick": "Skill",
+   "title": "Design direction",
+   "years": "",
+   "lines": [
+    "Setting where the design is heading: the knowledge management vision, the AI vision and framework, the Automations vision."
+   ]
+  },
+  "sk_ai": {
+   "kick": "Skill",
+   "title": "Coaching and guidance of designers",
+   "years": "",
+   "lines": [
+    "Coaching designers and guiding their growth, from teams of 3 to a multi-area organisation."
+   ]
+  },
+  "sk_research": {
+   "kick": "Skill",
+   "title": "Design direction alignment",
+   "years": "",
+   "lines": [
+    "Keeping several teams and products moving in one direction, such as unified navigation and visual aesthetics."
+   ]
+  },
+  "sk_ds": {
+   "kick": "Skill",
+   "title": "Design thinking and stakeholder management",
+   "years": "",
+   "lines": [
+    "Working with product, engineering and leadership, and aligning them with design-led roadmaps."
+   ]
+  },
+  "sk_coach": {
+   "kick": "Skill",
+   "title": "Bringing others along",
+   "years": "",
+   "lines": [
+    "Taking people with me on the design vision and direction, through change, acquisitions and reorganisations."
+   ]
+  },
+  "sk_culture": {
+   "kick": "Skill",
+   "title": "Managing designers across cultures",
+   "years": "",
+   "lines": [
+    "Leading designers in different countries and cultures, such as Berlin, Lisbon and Kraków, and a team that joined through an acquisition."
+   ]
+  },
+  "sk_auth": {
+   "kick": "Skill",
+   "title": "Authenticity",
+   "years": "",
+   "lines": [
+    "Leading as myself, openly and honestly, so that people feel safe doing the same."
+   ]
+  },
+  "sk_eq": {
+   "kick": "Skill",
+   "title": "Emotional intelligence",
+   "years": "",
+   "lines": [
+    "Reading people and the moment, especially through change."
+   ]
+  }
+ },
+ "tour": [
+  [
+   "lt_degree",
+   10,
+   11,
+   0.55,
+   "Lithuania",
+   "It starts on a Baltic coast: a marketing degree, and a self-taught web designer."
+  ],
+  [
+   "ferry_dk",
+   38,
+   14,
+   0.6,
+   "The move",
+   "Curious to learn more, I crossed over to Denmark."
+  ],
+  [
+   "dk_uni",
+   50,
+   12,
+   0.55,
+   "Denmark · 2013",
+   "University for concept development, in a square beside the canal."
+  ],
+  [
+   "aw_hq",
+   44,
+   48,
+   0.55,
+   "AW Media · 2013",
+   "Head of design at a marketing agency, learning the craft while I studied."
+  ],
+  [
+   "zd_pd",
+   84,
+   30,
+   0.55,
+   "Zendesk · 2015",
+   "Zendesk, knowledge management: three steps as an individual contributor, then the move into management."
+  ],
+  [
+   "zd_wfm_mgr",
+   70,
+   42,
+   0.55,
+   "Workforce mgmt · 2023",
+   "A team of five across Berlin, Lisbon and Kraków, then Klaus joined: a manager managing a manager."
+  ],
+  [
+   "rm_hq",
+   74,
+   56,
+   0.5,
+   "Remote · 2025",
+   "Remote: seven business areas, the design systems team, and the AI vision."
+  ],
+  [
+   "sk_lead",
+   14,
+   58,
+   0.55,
+   "Skills",
+   "What I carry forward, and a lighthouse for the road ahead."
+  ]
+ ]
+}

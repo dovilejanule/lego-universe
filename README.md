@@ -52,3 +52,9 @@ tools/prep.py                     regenerates data + img from the full asset lib
 - **Ferries** – five sea lanes link the other islands; ferries dock at piers, wait, then sail back.
 - **Bike lanes** – the ring road and arms have painted cycle lanes; cyclists ride in them.
 - **Night lights** – each window is its own light that switches on and off through the evening; shops, houses and towers light up.
+
+## CV City
+The map is a planned career timeline: one avenue from Lithuania (2013 and earlier) to Remote (now), with bridges and ferries for each move.
+- Edit the text on every card, the tour captions and the timeline labels in `tools/cv_city.py` (`CARDS`, `TOUR`).
+- Edit the layout (districts, buildings, team plazas) in the same file, then run `python3 -I tools/prep.py`.
+- Only facts from dovilejan.com/cv and from the planning notes are used; skills cards are drafts to review.

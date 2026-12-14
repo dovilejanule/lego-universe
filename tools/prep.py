@@ -294,9 +294,13 @@ def expand(ps):
     return ps + new
 
 pieces = []
-world['ps'] = expand(world['ps'])
+import importlib.util
+_sp = importlib.util.spec_from_file_location('cv_city', os.path.join(OUT, 'tools/cv_city.py')); cvm = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(cvm)
+_sp2 = importlib.util.spec_from_file_location('cv_land', os.path.join(OUT, 'tools/cv_land.py')); lm = importlib.util.module_from_spec(_sp2); _sp2.loader.exec_module(lm)
+_r = lm.build(mk, DX, DY, LIFT, cvm.CARDS); world['ps'] = _r['ps']; ZONES.extend(_r['zones'])
+json.dump(dict(cards=cvm.CARDS, tour=_r['tour']), open(OUT + '/data/cv.json', 'w'), indent=1, ensure_ascii=False)
 for p in world['ps']:
-    pieces.append(dict(id=p['id'], img=reg(p['file'], p['w']), x=round(p['cx'], 1), y=round(p['cy'], 1), w=round(p['w'], 1), h=round(p['h'], 1), layer=p['layer'], depth=round(p['depth'], 2), **{k: p[k] for k in ('rt', 'rd', 'sl', 'park', 'cell') if k in p}))
+    pieces.append(dict(id=p['id'], img=reg(p['file'], p['w']), x=round(p['cx'], 1), y=round(p['cy'], 1), w=round(p['w'], 1), h=round(p['h'], 1), layer=p['layer'], depth=round(p['depth'], 2), **{k: p[k] for k in ('rt', 'rd', 'sl', 'park', 'cell', 'k', 't', 'lbl') if k in p}))
 items = []
 for id_, m in cat.items():
     k = K.get(id_); w = m['w'] * (k or 1); h = m['h'] * (k or 1)
@@ -316,7 +320,7 @@ def in_zone(p):
     return any(math.hypot(i - z['i'], j - z['j']) < z['r'] for z in ZONES)
 cp_ = [q for q in pieces if not in_zone(q)]
 cx_ = [q['x'] - q['w'] / 2 for q in cp_] + [q['x'] + q['w'] / 2 for q in cp_]; cy_ = [q['y'] - q['h'] / 2 for q in cp_] + [q['y'] + q['h'] / 2 for q in cp_]
-core = [min(cx_), max(cx_), min(cy_), max(cy_)]
-json.dump(dict(pieces=pieces, box=box, core=core, zones=ZONES, lift={f'{i},{j}': h for (i, j), h in LIFT.items()}), open(OUT + '/data/world.json', 'w'), separators=(',', ':'))
+core = box
+json.dump(dict(pieces=pieces, box=box, core=core, zones=ZONES, lift={f'{i},{j}': h for (i, j), h in LIFT.items()}), open(OUT + '/data/world-cv.json', 'w'), separators=(',', ':'))
 json.dump(items, open(OUT + '/data/catalog.json', 'w'), separators=(',', ':'))
 print(len(pieces), 'pieces,', len(items), 'catalog,', len(need), 'images')
