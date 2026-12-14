@@ -3,6 +3,9 @@
 An interactive, animated isometric LEGO-brick world. ~930 hand-built brick pieces (downtown, campus,
 harbour, old town, suburbs, sky fair) rendered on a canvas with no dependencies.
 
+**The island**
+- A ring road circles the island; the four main roads run out from downtown, cross the ring and end in roundabouts on the beach. Suburbs fill the outer land, the south-east keeps its harbour lagoon
+
 **An endless LEGO world**
 - The island floats on an infinite baseplate sea; pan and zoom as far as you like. Every direction is generated from bricks: lighthouses, palm islands, sailboats, whales, balloons, clouds, and flocks of brick-built seagulls with flapping wings
 - Vehicles only drive where they can: they follow the road and rail plates and stop at obstacles; minifigs only walk on walkable ground
@@ -14,7 +17,7 @@ harbour, old town, suburbs, sky fair) rendered on a canvas with no dependencies.
 - **Day / Dusk / Night** (`1` `2` `3`): street lamps and the lighthouse glow after dark
 - **Motion** (`Space`): cars, buses, trams, trains, walking minifigs, boats, swaying trees, drifting clouds,
   balloons, volcano smoke, fountain spray, birds. Respects `prefers-reduced-motion`
-- **Rebuild** replays the brick-by-brick build-in · **Photo** saves a PNG of the current view
+- The world is fully built while the loading screen runs, so it opens finished; **Rebuild** replays the brick-by-brick build-in · **Photo** saves a PNG of the current view
 
 **Build mode** (`B`)
 - Pick any of the 272 pieces, click the island to place it on the iso grid. Plates replace the plate underneath

@@ -106,7 +106,7 @@ const LD = (() => {
     }
   }
   function loop(now) {
-    if (placed < Math.min(bricks.length, target) && now - lastPlace > 75) { bricks[placed].t = now; placed++; lastPlace = now; }
+    while (placed < Math.min(bricks.length, target) && now - lastPlace >= 75) { lastPlace = Math.max(lastPlace + 75, now - 300); bricks[placed].t = lastPlace; placed++; }
     draw(now);
     if (finishing && placed >= bricks.length && now - lastPlace > DROP + 250) { cancelAnimationFrame(raf); done && done(); return; }
     raf = requestAnimationFrame(loop);
@@ -114,7 +114,7 @@ const LD = (() => {
   raf = requestAnimationFrame(loop);
   return {
     progress(p, msg) { target = Math.ceil(p * bricks.length); $('#loadbar').style.width = (p * 100) + '%'; $('#loadpct').textContent = Math.round(p * 100) + '%'; if (msg) $('#loadmsg').textContent = msg; },
-    finish() { finishing = true; target = bricks.length; return new Promise(r => { done = r; }); },
+    finish() { finishing = true; target = bricks.length; return new Promise(r => { done = r; setTimeout(() => { cancelAnimationFrame(raf); r(); }, 5000); }); },   // never hang if frames are throttled
   };
 })();
 
@@ -135,12 +135,15 @@ async function boot() {
   buildPieces(wj.pieces); planMotion(); makeSea();
   initUI();
   renderMini();
-  Object.assign(cam, { x: 0, y: 700, z: fitView().z * 1.35 }); cam.tz = cam.z;
+  pieces.forEach(p => { p.born = -100; p.landed = true; });                 // the world is already fully built behind the loader
+  const f0 = fitView(); Object.assign(cam, { x: f0.x, y: f0.y + 120, z: f0.z * 1.3 }); cam.tz = cam.z;
+  frame(performance.now());                                                  // draw one full frame now (warms image decoding), hidden under the loader
+  await new Promise(r => setTimeout(r, 350));
   LD.progress(1, 'Welcome to the universe');
   await LD.finish();
   document.body.classList.remove('loading');
-  startIntro();
-  requestAnimationFrame(frame);
+  running = true; requestAnimationFrame(frame);
+  if (!reduceMotion) flyTo(f0.x, f0.y, f0.z, 3.2, true); else { Object.assign(cam, f0); cam.tz = f0.z; }
 }
 
 function mkPiece(o) {
@@ -433,8 +436,9 @@ function frame(ms) {
   }
   if (buildMode && ptr.in) drawGhost(t);
   drawMini();
-  requestAnimationFrame(frame);
+  if (running) requestAnimationFrame(frame);
 }
+let running = false;
 let p_vis = [];
 
 function drawGhost(t) {
