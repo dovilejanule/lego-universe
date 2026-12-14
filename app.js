@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=66' : 'data/world.json?v=66').then(r => r.json()), fetch('data/catalog.json?v=66').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=66').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=67' : 'data/world.json?v=67').then(r => r.json()), fetch('data/catalog.json?v=67').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=67').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -908,9 +908,9 @@ function railOpen(k, label) {                                   // build the pan
   railSelect(k); return true;
 }
 window.railOpenFor = (k) => { const n = cv.tour.findIndex(t => groupKeys(t[0]).includes(k)); return railOpen(k, n >= 0 ? String(cv.tour[n][4]).split(' · ')[0] : ''); };
-let instant = false;
+let instant = true;
 function goStop(n, inst) {
-  inst = inst || instant;
+  if (inst === undefined) inst = instant;
   document.querySelectorAll('#tl button').forEach((b, q) => { b.classList.toggle('on', q === n); b.classList.toggle('past', q < n); });
   const cap = $('#cap'); if (cap) cap.classList.remove('on'); $('#card').hidden = true; if (CVMODE) hideRail();
   if (!heroGo(n, () => stopAt(n, inst ? .01 : 1.6), inst)) stopAt(n, inst ? .01 : 3);
@@ -923,7 +923,7 @@ function startTour() {
     step(); return;
   }
   tour = { n: 0 }; $('#btnTour').classList.add('on'); $('#btnTour').textContent = 'Stop';
-  const step = () => { if (!tour) return; goStop(tour.n % cv.tour.length); tour.n++; tour.timer = setTimeout(step, 16000); };
+  const step = () => { if (!tour) return; goStop(tour.n % cv.tour.length, false); tour.n++; tour.timer = setTimeout(step, 16000); };
   step();
 }
 function buildTimeline() {
@@ -934,10 +934,10 @@ function buildTimeline() {
     const seg = SEG(s[0]);
     if (seg !== cur) { cur = seg; grp = document.createElement('div'); grp.className = 'grp g' + tl.querySelectorAll('.grp').length; grp.innerHTML = `<span class="lab">${seg}</span><div class="row"></div>`; row = grp.lastChild; tl.appendChild(grp); }
     const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.setAttribute('aria-label', s[4]); b.innerHTML = `<i>${seg === 'Career timeline' ? row.children.length + 1 : ''}</i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`;
-    b.onclick = e => { if (tour) stopTour(); goStop(n, e.shiftKey || e.altKey); }; row.appendChild(b);
+    b.onclick = e => { if (tour) stopTour(); goStop(n, (e.shiftKey || e.altKey) ? !instant : undefined); }; row.appendChild(b);
   });
   tl.querySelectorAll('.grp').forEach(g => g.classList.toggle('solo', g.querySelectorAll('button').length === 1));
-  if (CVMODE) { const z = document.createElement('button'); z.className = 'inst'; z.dataset.tip = 'Instant travel'; z.setAttribute('aria-label', 'Instant travel'); z.onclick = () => { instant = !instant; z.classList.toggle('on2', instant); }; tl.appendChild(z); }
+  if (CVMODE) { const z = document.createElement('button'); z.className = 'inst on2'; z.dataset.tip = 'Instant travel'; z.setAttribute('aria-label', 'Instant travel'); z.onclick = () => { instant = !instant; z.classList.toggle('on2', instant); }; tl.appendChild(z); }
 }
 function stopTour() { if ($('#cap')) $('#cap').classList.remove('on'); if (!tour) return; clearTimeout(tour.timer); tour = null; $('#btnTour').classList.remove('on'); $('#btnTour').textContent = 'Tour'; }
 

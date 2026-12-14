@@ -482,3 +482,28 @@ a.pill{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 #skills .list h5.sec{margin:12px 0 3px 8px;font-size:9.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:rgba(27,42,74,.42)}
 #skills .list h5.sec:first-child{margin-top:2px}
 #skills .list{max-height:42vh!important}
+
+/* ===== Timeline toolbar — final clean layer ===== */
+#tl{display:flex!important;align-items:center!important;justify-content:center;gap:10px!important}
+#tl .grp{display:flex!important;flex-direction:row!important;align-items:center!important;height:48px!important;box-sizing:border-box!important;padding:5px!important;gap:0!important;border-radius:999px!important;background:rgba(252,250,245,.96)!important;box-shadow:0 0 0 1px rgba(27,42,74,.08),0 8px 24px rgba(27,42,74,.14)!important;border:0!important}
+#tl .grp .row{display:flex!important;align-items:center!important;gap:2px!important;height:38px}
+#tl .grp button{all:unset!important;box-sizing:border-box!important;display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;height:38px!important;min-width:38px!important;border-radius:999px!important;cursor:pointer!important;color:#1b2a4a!important;font:700 13px/1 var(--font,system-ui)!important;transition:background .15s,color .15s,transform .15s!important;position:relative}
+#tl .grp button i{all:unset!important;display:flex!important;align-items:center!important;justify-content:center!important;width:38px!important;height:38px!important;font:700 13px/1 var(--font,system-ui)!important;color:inherit!important;flex:none}
+#tl .grp button span{display:none!important;padding:0 16px 0 0!important;white-space:nowrap;color:inherit!important;font:700 13px/1 var(--font,system-ui)!important;opacity:1!important;max-width:none!important}
+#tl .grp button span small{display:inline!important;margin-left:7px;opacity:.6;font-weight:600;font-size:12px}
+#tl .grp button.past:not(.on){color:rgba(27,42,74,.5)!important}
+#tl .grp button:hover:not(.on){background:rgba(27,42,74,.09)!important;color:#1b2a4a!important}
+#tl .grp button:hover:not(.on) i{transform:none!important}
+#tl .grp button:active{transform:scale(.96)}
+#tl .grp button:focus-visible{outline:2px solid #2b9fe3!important;outline-offset:1px}
+#tl .grp button.on{background:#1b2a4a!important;color:#fff!important}
+#tl .grp button.on i{color:#fff!important}
+#tl .grp button.on span{display:inline-block!important;color:#fff!important}
+#tl .grp.solo button span{display:inline-block!important}
+#tl .grp.solo button i::before{width:18px!important;height:18px!important;margin:0!important;display:block!important}
+#tl .grp.solo button{padding:0 !important}
+#tl .grp.solo button i{width:40px!important}
+#tl button.inst{all:unset!important;box-sizing:border-box!important;width:48px!important;height:48px!important;border-radius:50%!important;display:grid!important;place-items:center!important;background:rgba(252,250,245,.96)!important;box-shadow:0 0 0 1px rgba(27,42,74,.08),0 8px 24px rgba(27,42,74,.14)!important;cursor:pointer!important;flex:none;transition:background .15s!important}
+#tl button.inst:hover{background:#fff!important;box-shadow:0 0 0 1px rgba(27,42,74,.2),0 8px 24px rgba(27,42,74,.2)!important}
+#tl button.inst.on2{background:#1b2a4a!important}
+#tl button.inst.on2:hover{background:#2a3d66!important}
