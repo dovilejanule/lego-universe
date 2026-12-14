@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=67' : 'data/world.json?v=67').then(r => r.json()), fetch('data/catalog.json?v=67').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=67').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=68' : 'data/world.json?v=68').then(r => r.json()), fetch('data/catalog.json?v=68').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=68').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -813,6 +813,7 @@ function initUI() {
   document.querySelectorAll('#controls [title]').forEach(e => { e.dataset.tip = e.title; e.removeAttribute('title'); });
   $('#btnBuild').onclick = toggleBuild; { const cp = $('#btnClosePal'); if (cp) cp.onclick = () => { if (buildMode) toggleBuild(); }; }
   if ($('#btnRebuild')) $('#btnRebuild').onclick = () => { stopFly(); hideCard(); pieces.forEach(p => p.landed = false); const f = fitView(); Object.assign(cam, { x: 0, y: 700, z: f.z * 1.35 }); cam.tz = cam.z; startIntro(); };
+  if (!$('#btnTour')) { const d = document.createElement('button'); d.id = 'btnTour'; d.hidden = true; document.body.appendChild(d); }
   $('#btnTour').onclick = () => tour ? stopTour() : startTour();
   $('#btnPhoto').onclick = () => { canvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'lego-universe.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }); };
   // palette
