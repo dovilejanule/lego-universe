@@ -165,7 +165,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj] = await Promise.all([fetch('data/world.json').then(r => r.json()), fetch('data/catalog.json').then(r => r.json())]);
+  const [wj, cj] = await Promise.all([fetch('data/world.json?v=3').then(r => r.json()), fetch('data/catalog.json?v=3').then(r => r.json())]);
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || [];
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
   const list = [...need]; let done = 0;
