@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=58' : 'data/world.json?v=58').then(r => r.json()), fetch('data/catalog.json?v=58').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=58').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=60' : 'data/world.json?v=60').then(r => r.json()), fetch('data/catalog.json?v=60').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=60').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -152,7 +152,7 @@ async function boot() {
   if (!reduceMotion && !new URLSearchParams(location.search).get('cam')) flyTo(f0.x, f0.y, f0.z, 3.2, true); else { Object.assign(cam, f0); cam.tz = f0.z; }
   const qc = new URLSearchParams(location.search).get('cam');
   if (qc) { const [ci, cj, cz] = qc.split(',').map(Number); fly = null; userMoved = true; Object.assign(cam, { x: (ci - cj) * DX, y: (ci + cj) * DY, z: cz }); cam.tz = cz; }
-  else if (CVMODE) setTimeout(() => { if (!tour && !fly && !userMoved) stopAt(0, 3.6); }, 5200);
+  else if (CVMODE) setTimeout(() => { if (tour || userMoved) return; const sg = pieces.find(p => p.id === 'sign-cv-experience'); if (sg) flyTo(sg.x, sg.y + sg.h * .15, .62, 4.2); else stopAt(0, 3.6); }, 2600);
 }
 
 function mkPiece(o) {
@@ -774,7 +774,7 @@ function showCard(p) {
   if (k) {
     $('#cardCat').textContent = k.kick; $('#cardTitle').textContent = k.title;
     $('#cardTags').innerHTML = (k.years ? `<b class="yr">${k.years}</b>` : '') + k.lines.map(l => `<p>${l}</p>`).join('') + (k.team ? `<div class="team">Team · ${k.team}</div>` : '');
-    if (String(p.k).startsWith('sk_') && window.skillSel) { $('#card').hidden = true; window.skillSel(p.k); return; }
+    if (window.railOpenFor && window.railOpenFor(p.k)) return;
     $('#card').hidden = false;
     return;
   }
@@ -837,12 +837,12 @@ function initUI() {
 /* ---------- guided tour ---------- */
 function stopAt(n, dur) {
   const s = cv.tour[n]; if (!s) return;
-  const isSk = String(s[0]).startsWith('sk_'); skillRail(isSk);
+  const used = railOpen(s[0], String(s[4]).split(' · ')[0]);
   flyTo((s[1] - s[2]) * DX, (s[1] + s[2]) * DY, s[3], dur || 3.2);
   document.querySelectorAll('#tl button').forEach((b, q) => { b.classList.toggle('on', q === n); b.classList.toggle('past', q < n); });
   
   const c = cv.cards[s[0]]; if (c) { $('#cardCat').textContent = c.kick; $('#cardTitle').textContent = c.title; $('#cardTags').innerHTML = (c.years ? `<b class="yr">${c.years}</b>` : '') + c.lines.map(l => `<p>${l}</p>`).join('') + (c.team ? `<div class="team">Team · ${c.team}</div>` : ''); $('#card').hidden = false; }
-  if (isSk) $('#card').hidden = true;
+  if (used) $('#card').hidden = true;
 }
 let follow = null;
 function heroGo(n, done, inst) {
@@ -860,40 +860,54 @@ function heroGo(n, done, inst) {
   follow = { n, z: Math.min(s[3], .5) }; fly = null;
   return true;
 }
-function skillRail(show) {
-  let r = $('#skills');
-  if (!r) {
-    r = document.createElement('aside'); r.id = 'skills';
-    r.innerHTML = '<button class="x" aria-label="Close">×</button><span class="cat">Skills</span><div></div><section class="det"></section><nav><button data-d="-1">← Previous</button><button data-d="1">Next →</button></nav>';
-    const keys = Object.keys(cv.cards).filter(k => k.startsWith('sk_')); let cur = -1;
-    r.querySelector('.x').onclick = () => r.classList.remove('on');
-    const det = r.querySelector('.det');
-    const sel = k => {
-      cur = keys.indexOf(k); if (cur < 0) return; const c = cv.cards[k];
-      det.innerHTML = `<h3>${c.title}</h3><b class="yr">${cur + 1} of ${keys.length}</b>` + c.lines.map(l => `<p>${l}</p>`).join('');
-      r.querySelectorAll('div button').forEach((x, q) => x.classList.toggle('on', q === cur));
-      r.classList.add('on');
-    };
-    window.skillSel = sel;
-    const go = i => {
-      i = (i + keys.length) % keys.length; const k = keys[i];
-      const p = pieces.find(q => q.k === k && q.lbl); if (!p) return;
-      selected = p; bounce(p); $('#card').hidden = true; sel(k); flyTo(p.x, p.y + p.h / 2, .95, instant ? .01 : 1.2);
-    };
-    window.skillGo = go;
-    keys.forEach((k, i) => { const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i>${cv.cards[k].title}`; b.dataset.k = k; b.onclick = () => go(i); r.querySelector('div').appendChild(b); });
-    r.querySelectorAll('nav button').forEach(b => b.onclick = () => go(cur < 0 ? (b.dataset.d > 0 ? 0 : keys.length - 1) : cur + +b.dataset.d));
-    addEventListener('keydown', e => { if (!r.classList.contains('on') || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return; if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { go(cur + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { go(cur - 1); e.preventDefault(); } });
-    document.body.appendChild(r);
-  }
-  r.classList.toggle('on', !!show);
-  if (show) { r.classList.remove('pulse'); void r.offsetWidth; r.classList.add('pulse'); }
+/* ---------- achievement rail: every milestone's cards in one panel, like the skills ---------- */
+const ZD1 = ['zd_pd', 'zd_spd', 'zd_lead', 'zd_mgr', 'zd_ia', 'zd_blocks', 'zd_research', 'zd_self', 'zd_team_km'];
+const ZD2 = ['zd_wfm_mgr', 'zd_wfm_sr', 'zd_tyme', 'zd_klaus', 'zd_org', 'zd_jtbd', 'zd_change', 'zd_lang', 'zd_team_a', 'zd_team_b'];
+function groupKeys(k) {
+  if (!k) return [];
+  const all = Object.keys(cv.cards);
+  const base = ZD1.includes(k) ? ZD1 : ZD2.includes(k) ? ZD2 : all.filter(x => x.split('_')[0] === k.split('_')[0] && !k.startsWith('ferry'));
+  return base.filter(x => cv.cards[x] && pieces.some(q => q.k === x));
 }
+let railKeys = [], railCur = -1, railEl = null;
+function hideRail() { if (railEl) railEl.classList.remove('on'); }
+function railSelect(k) {
+  const r = railEl; if (!r) return; railCur = railKeys.indexOf(k); if (railCur < 0) return;
+  const c = cv.cards[k], det = r.querySelector('.det');
+  det.innerHTML = `<h3>${c.title}</h3><b class="yr">${c.kick} · ${railCur + 1} of ${railKeys.length}</b>` + (c.years ? `<b class="yr2">${c.years}</b>` : '') + c.lines.map(l => `<p>${l}</p>`).join('') + (c.team ? `<div class="team">Team · ${c.team}</div>` : '');
+  r.querySelectorAll('.list button').forEach((x, q) => x.classList.toggle('on', q === railCur));
+  const on = r.querySelector('.list button.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  r.classList.add('on'); $('#card').hidden = true;
+}
+function railGo(i) {
+  if (!railKeys.length) return; i = (i + railKeys.length) % railKeys.length; const k = railKeys[i];
+  const p = pieces.find(q => q.k === k); if (!p) return;
+  selected = p; bounce(p); railSelect(k); flyTo(p.x, p.y + p.h / 2, Math.min(.95, Math.max(.55, cam.z)), instant ? .01 : 1.2);
+}
+function railOpen(k, label) {                                   // build the panel for the milestone this card belongs to
+  const keys = groupKeys(k); if (keys.length < 2) { hideRail(); return false; }
+  if (!railEl) {
+    railEl = document.createElement('aside'); railEl.id = 'skills';
+    railEl.innerHTML = '<button class="x" aria-label="Close">×</button><span class="cat"></span><div class="list"></div><section class="det"></section><nav><button data-d="-1">← Previous</button><button data-d="1">Next →</button></nav>';
+    railEl.querySelector('.x').onclick = () => hideRail();
+    railEl.querySelectorAll('nav button').forEach(b => b.onclick = () => railGo(railCur < 0 ? (b.dataset.d > 0 ? 0 : railKeys.length - 1) : railCur + +b.dataset.d));
+    addEventListener('keydown', e => { if (!railEl.classList.contains('on') || /INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return; if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { railGo(railCur + 1); e.preventDefault(); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { railGo(railCur - 1); e.preventDefault(); } });
+    document.body.appendChild(railEl);
+  }
+  if (railKeys.join() !== keys.join()) {
+    railKeys = keys; const list = railEl.querySelector('.list'); list.innerHTML = '';
+    keys.forEach((kk, i) => { const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i><span>${cv.cards[kk].title}${cv.cards[kk].kick && !/^Skill$/.test(cv.cards[kk].kick) ? `<small>${cv.cards[kk].kick.replace(/^Role · /, '')}</small>` : ''}</span>`; b.onclick = () => railGo(i); list.appendChild(b); });
+  }
+  railEl.querySelector('.cat').textContent = label || (String(k).startsWith('sk_') ? 'Skills' : 'Milestone');
+  railEl.classList.remove('pulse'); void railEl.offsetWidth; railEl.classList.add('pulse');
+  railSelect(k); return true;
+}
+window.railOpenFor = (k) => { const n = cv.tour.findIndex(t => groupKeys(t[0]).includes(k)); return railOpen(k, n >= 0 ? String(cv.tour[n][4]).split(' · ')[0] : ''); };
 let instant = false;
 function goStop(n, inst) {
   inst = inst || instant;
   document.querySelectorAll('#tl button').forEach((b, q) => { b.classList.toggle('on', q === n); b.classList.toggle('past', q < n); });
-  const cap = $('#cap'); if (cap) cap.classList.remove('on'); $('#card').hidden = true; if (CVMODE) skillRail(false);
+  const cap = $('#cap'); if (cap) cap.classList.remove('on'); $('#card').hidden = true; if (CVMODE) hideRail();
   if (!heroGo(n, () => stopAt(n, inst ? .01 : 1.6), inst)) stopAt(n, inst ? .01 : 3);
 }
 function startTour() {
@@ -910,7 +924,7 @@ function startTour() {
 function buildTimeline() {
   const tl = $('#tl'); tl.innerHTML = '';
   cv.tour.forEach((s, n) => { const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.innerHTML = `<i></i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`; b.onclick = e => { if (tour) stopTour(); goStop(n, e.shiftKey || e.altKey); }; tl.appendChild(b); });
-  if (CVMODE) { const z = document.createElement('button'); z.className = 'inst'; z.dataset.tip = 'Instant travel'; z.setAttribute('aria-label', 'Instant travel');z.innerHTML = ''; z.onclick = () => { instant = !instant; z.classList.toggle('on2', instant); }; tl.appendChild(z); skillRail(false); }
+  if (CVMODE) { const z = document.createElement('button'); z.className = 'inst'; z.dataset.tip = 'Instant travel'; z.setAttribute('aria-label', 'Instant travel');z.innerHTML = ''; z.onclick = () => { instant = !instant; z.classList.toggle('on2', instant); }; tl.appendChild(z); }
 }
 function stopTour() { if ($('#cap')) $('#cap').classList.remove('on'); if (!tour) return; clearTimeout(tour.timer); tour = null; $('#btnTour').classList.remove('on'); $('#btnTour').textContent = 'Tour'; }
 
