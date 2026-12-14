@@ -14,7 +14,7 @@ let fly = null, tour = null;
 let pieces = [], catalog = [], catById = {}, box = [-2600, 2700, -1400, 2900];
 const imgs = {};
 let now = 0, t0 = 0, motionOn = !reduceMotion;
-let clock = 10.5, auto = true, clockTween = null, zones = [], core = null;
+let liftMap = {}, clock = 10.5, auto = true, clockTween = null, zones = [], core = null;
 const DAY_SECONDS = 150;                       // one full 24-hour day in real seconds
 let hover = null, selected = null, buildMode = false, brush = null, erase = false;
 let ptr = { x: -1, y: -1, in: false };
@@ -58,6 +58,7 @@ function kindOf(p) {
   const id = p.id;
   if (p.layer === 0) return id === 'plate-water' ? 'water' : id === 'plate-cloud' ? 'cloudplate' : null;
   const head = id.split('-')[0];
+  if (p.rd !== undefined) return 'rider';
   if (p.rt) return 'ferry';
   if (MOVERS[head] && /-(L|R|UL|UR)$/.test(id)) return 'mover';
   if (head === 'fig') return 'fig';
@@ -165,8 +166,8 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj] = await Promise.all([fetch('data/world.json?v=4').then(r => r.json()), fetch('data/catalog.json?v=4').then(r => r.json())]);
-  catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || [];
+  const [wj, cj] = await Promise.all([fetch('data/world.json?v=5').then(r => r.json()), fetch('data/catalog.json?v=5').then(r => r.json())]);
+  catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
   const list = [...need]; let done = 0;
   await Promise.all(list.map(n => new Promise(res => {
@@ -251,7 +252,7 @@ const anchorCell = p => { const q = p.home || p, a = q.x / DX, b = (q.y + p.h / 
 const plateCell = p => { const a = p.x / DX, b = p.y / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
 const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const SUFFIX = { '1,0': 'R', '0,1': 'L', '-1,0': 'UL', '0,-1': 'UR' }, DIR_OF = { R: [1, 0], L: [0, 1], UL: [-1, 0], UR: [0, -1] };
-const LANE = .17, LEN = { straight: 1, turn: .95, uturn: 1.5, bounce: 1 };
+const LANE = .2, LEN = { straight: 1, turn: .95, uturn: 1.5, bounce: 1 };
 const rot90 = d => [-d[1], d[0]], same = (a, b) => a[0] === b[0] && a[1] === b[1];
 const SPEEDS = { car: [.9, 1.3], bus: [.65, .85], van: [.8, 1.05], food: [.55, .75], bike: [.4, .6], tram: [.7, .85], train: [.9, 1.1] };
 let roadMap = new Map(), railMap = new Map(), agents = [];
@@ -264,11 +265,23 @@ function choose(a) {
   a.dout = straight && (opts.length === 1 || Math.random() < .62) ? straight : opts[Math.floor(Math.random() * opts.length)];
   a.type = same(a.dout, a.din) ? 'straight' : 'turn';
 }
+function heightAt(x, y, hd) {                      // bridges arch up: interpolate the deck height between cell centres
+  const ci = Math.round(x), cj = Math.round(y), h0 = liftMap[ci + ',' + cj] || 0;
+  const f = hd[0] ? x - ci : y - cj, sgn = f > 0 ? 1 : -1, nb = liftMap[(ci + (hd[0] ? sgn : 0)) + ',' + (cj + (hd[1] ? sgn : 0))] || 0;
+  return lerp(h0, nb, Math.min(1, Math.abs(f)));
+}
+function ferryState(rt, t) {
+  const [i0, j0, i1, j1, f0] = rt, D = Math.hypot(i1 - i0, j1 - j0), sp = .42, dw = 6, run = D / sp, T = 2 * (run + dw), q = (t + f0 * T) % T;
+  let u, fwd = true;
+  if (q < dw) u = 0; else if (q < dw + run) u = (q - dw) / run; else if (q < 2 * dw + run) u = 1; else { u = 1 - (q - 2 * dw - run) / run; fwd = false; }
+  const e = u * u * (3 - 2 * u), dx = Math.sign(i1 - i0), dy = Math.sign(j1 - j0);
+  return { ci: lerp(i0, i1, e), cj: lerp(j0, j1, e), dir: fwd ? [dx, dy] : [-dx, -dy], moving: u > .02 && u < .98 };
+}
 function planMotion() {
   roadMap = new Map(); railMap = new Map(); agents = [];
   const rails = new Set(), blocked = new Set();
   for (const p of pieces) {
-    if (p.id === 'bridge-deck-x' || p.id === 'bridge-deck-y') { const a = p.x / DX, b = (p.y + p.h / 2 - 64) / DY, i = Math.round((a + b) / 2), j = Math.round((b - a) / 2); roadMap.set(keyOf(i, j), ROAD_AX[p.id]); }
+    if (p.id === 'bridge-deck-x' || p.id === 'bridge-deck-y') roadMap.set(keyOf(p.cell[0], p.cell[1]), ROAD_AX[p.id]);
     else if (p.layer === 0) { const [i, j] = plateCell(p); if (ROADISH.has(p.id)) roadMap.set(keyOf(i, j), ROAD_AX[p.id] || 'xy'); else if (p.id === 'plate-rail') rails.add(keyOf(i, j)); }
     else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig' && p.kind !== 'ferry' && p.id !== 'street-lamp' && !p.id.startsWith('bridge-')) blocked.add(keyOf(...anchorCell(p)));
   }
@@ -276,7 +289,7 @@ function planMotion() {
   for (const k of blocked) { roadMap.delete(k); railMap.delete(k); }       // anything built on a road closes it
   const taken = new Set();
   for (const p of pieces) {
-    if (p.kind !== 'mover') continue; p.ag = null;
+    if (p.kind !== 'mover') continue; p.ag = null; if (p.park) continue;
     const head = p.id.split('-')[0], suf = p.id.match(/-(UL|UR|L|R)$/)[1], base = p.id.replace(/-(UL|UR|L|R)$/, '');
     const rail = head === 'train' || head === 'tram', map = rail ? railMap : roadMap, [i, j] = anchorCell(p), d = DIR_OF[suf];
     let ci = i, cj = j;
@@ -289,7 +302,7 @@ function planMotion() {
     }
     taken.add(keyOf(ci, cj));
     const [lo, hi] = SPEEDS[head] || [.8, 1];
-    const a = { p, map, rail, base, lane: head === 'bike' ? .4 : LANE, i: ci, j: cj, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
+    const a = { p, map, rail, base, lane: head === 'bike' ? .43 : LANE, i: ci, j: cj, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
     choose(a); p.ag = a; agents.push(a);
   }
 }
@@ -309,10 +322,12 @@ function stepAgents(dt) {
   for (const a of agents) {
     if (a.wait > 0) { a.wait -= dt; continue; }
     let sp = a.speed * (a.type === 'straight' ? 1 : a.type === 'turn' ? .72 : .55);
-    for (const b of agents) {                                                // keep a gap to whoever is ahead in the same direction
-      if (b === a) continue; const dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], fwd = dx * a.hd[0] + dy * a.hd[1];
-      if (fwd > .08 && fwd < .62 && Math.abs(dx * a.hd[1] - dy * a.hd[0]) < .16 && b.hd[0] * a.hd[0] + b.hd[1] * a.hd[1] > .5) { sp = 0; break; }
+    if (a.free > 0) a.free -= dt;
+    else for (const b of agents) {                                           // never drive through anyone: keep a gap to whatever is ahead
+      if (b === a) continue; const dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], fwd = dx * a.hd[0] + dy * a.hd[1], side = Math.abs(dx * a.hd[1] - dy * a.hd[0]), dot = b.hd[0] * a.hd[0] + b.hd[1] * a.hd[1];
+      if (dot > .5 ? (fwd > .08 && fwd < .62 && side < .16) : dot > -.5 ? (fwd > .02 && Math.hypot(dx, dy) < .46) : false) { sp = 0; break; }
     }
+    if (sp === 0) { a.blockT = (a.blockT || 0) + dt; if (a.blockT > 2.2) { a.free = 1.6; a.blockT = 0; } } else a.blockT = 0;
     const prev = a.u; a.u += sp * dt / LEN[a.type];
     if (a.type === 'bounce' && prev < .5 && a.u >= .5) { a.u = .5; a.wait = 1.6 + hash(a.p.uid) * 1.4; }
     if (a.u >= 1) { a.u -= 1; a.i += a.dout[0]; a.j += a.dout[1]; a.din = a.dout; if (!a.map.has(keyOf(a.i, a.j))) { a.dead = true; continue; } choose(a); }
@@ -344,25 +359,28 @@ function animate(p, t) {
       case 'cloudplate': oy += Math.sin(t * .6 + ph) * 5; break;
       case 'mover': {
         const g = p.ag;
-        if (!g) { oy += p.h * .16; break; }
+        if (!g) { oy += p.h * .1; break; }
         const sid = g.base + '-' + SUFFIX[g.hd[0] + ',' + g.hd[1]], m = catById[sid];
         if (m && p.spr !== sid) { p.spr = sid; p.im = imgs[m.img]; p.w = m.w; p.h = m.h; }
         p.x = (g.pos[0] - g.pos[1]) * DX; p.y = (g.pos[0] + g.pos[1]) * DY - p.h / 2 + 14; p.dyn = (g.pos[0] + g.pos[1]) * 10 + 5;
-        oy += p.h * .16;                                                       // sit the wheels on the road
+        oy += p.h * .1 - heightAt(g.pos[0], g.pos[1], g.hd);                  // wheels on the road, riding up and over the bridges
         if (g.type === 'turn' || g.type === 'uturn') rot += (g.din[0] * g.dout[1] - g.din[1] * g.dout[0]) * .06 * Math.sin(g.u * Math.PI);   // lean into the bend
         break;
       }
       case 'fig': { const w = Math.sin(t * 1.7 + ph); rot += w * .014; oy -= Math.abs(w) * 1.6; ox += Math.sin(t * .6 + ph) * 3; break; }
       case 'ferry': {
-        const [i0, j0, i1, j1, f0] = p.rt, D = Math.hypot(i1 - i0, j1 - j0), sp = .42, dw = 6, run = D / sp, T = 2 * (run + dw);
-        let q = (t + f0 * T) % T, u;
-        if (q < dw) u = 0; else if (q < dw + run) u = (q - dw) / run; else if (q < 2 * dw + run) u = 1; else u = 1 - (q - 2 * dw - run) / run;
-        u = u * u * (3 - 2 * u);
-        const ci = lerp(i0, i1, u), cj = lerp(j0, j1, u);
-        p.x = (ci - cj) * DX; p.y = (ci + cj) * DY - p.h / 2 + 14; p.dyn = (ci + cj) * 10 + 5;
-        oy += Math.sin(t * 1.3 + ph) * 3.5; rot += Math.sin(t + ph) * .014;
-        if (u > .02 && u < .98 && Math.random() < .05) puff(p.x, p.y + p.h / 2 - 14, 1);
+        const f = ferryState(p.rt, t), fp = p.rt[0] * .37 + p.rt[1] * .21 + p.rt[4] * 5;
+        p.x = (f.ci - f.cj) * DX; p.y = (f.ci + f.cj) * DY - p.h / 2 + 14; p.dyn = (f.ci + f.cj) * 10 + 5;
+        oy += Math.sin(t * 1.3 + fp) * 3.5; rot += Math.sin(t + fp) * .012;
+        if (f.moving && Math.random() < .05) puff(p.x, p.y + p.h / 2 - 14, 1);
         break;
+      }
+      case 'rider': {                                                         // cars riding the ferry deck
+        const f = ferryState(p.rt, t), fp = p.rt[0] * .37 + p.rt[1] * .21 + p.rt[4] * 5, base = p.id.replace(/-(UL|UR|L|R)$/, ''), sid = base + '-' + SUFFIX[f.dir[0] + ',' + f.dir[1]], m = catById[sid];
+        if (m && p.spr !== sid) { p.spr = sid; p.im = imgs[m.img]; p.w = m.w; p.h = m.h; }
+        const ci = f.ci + f.dir[0] * p.rd * 1.4, cj = f.cj + f.dir[1] * p.rd * 1.4;
+        p.x = (ci - cj) * DX; p.y = (ci + cj) * DY - p.h / 2 + 14; p.dyn = (f.ci + f.cj) * 10 + 6;
+        oy += Math.sin(t * 1.3 + fp) * 3.5 - 22; rot += Math.sin(t + fp) * .012; break;
       }
       case 'boat': oy += Math.sin(t * 1.3 + ph) * 4; rot += Math.sin(t * 1 + ph) * .022; ox += Math.sin(t * .35 + ph) * 16; break;
       case 'sway': rot += Math.sin(t * 1.1 + ph + p.x * .002) * .018; break;
@@ -480,7 +498,7 @@ function stepClock(dt) {
 }
 
 /* ---------- lit windows: every window is its own little light that switches on and off through the evening ---------- */
-const LIGHT_OK = /^(bld-|house-|room-|store-front|kiosk|market-stall|membership-hub|lifeguard-hut|ferry-boat|bus-stop)/;
+const LIGHT_OK = /^(bld-|house-|room-|ferry-terminal|store-front|kiosk|market-stall|membership-hub|lifeguard-hut|ferry-boat|bus-stop)/;
 const GROUPS = 6, GCOL = [[255, 206, 112], [255, 196, 96], [255, 232, 176], [255, 210, 128], [255, 182, 120], [160, 204, 255]];
 const winInfo = new Map(); let maskBudget = 0;
 const isLit = (r, g, b) => (r > 236 && g > 214 && b > 130 && b < 205 && r - b > 55) || (b >= 232 && g >= 203 && g <= 236 && r >= 95 && r <= 185 && g - r >= 35);   // warm lit bricks, or glass panes
@@ -551,6 +569,7 @@ function frame(ms) {
       const hd = p.ag ? p.ag.hd : DIR_OF[p.id.match(/-(UL|UR|L|R)$/)[1]];
       ctx.save(); ctx.rotate(hd[0] ? .46 : -.46); ctx.fillStyle = 'rgba(18,28,60,.30)'; ctx.beginPath(); ctx.ellipse(0, -sh * (hd[0] ? .15 : .15) / Math.cos(.46), sw * .33, sw * .15, 0, 0, 6.283); ctx.fill(); ctx.restore();
     }
+    if (p.sl) ctx.transform(1, p.sl * z / z, 0, 1, 0, 0);
     ctx.drawImage(p.im, -sw / 2, -sh, sw, sh);
     ctx.restore();
     vis.push(p);

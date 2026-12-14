@@ -101,17 +101,26 @@ def make_bridges(new, rnd):
     zone = {z['name']: z for z in ZONES}
     def in_z(p, z): a, b = cell_plate(p); return math.hypot(a - z['i'], b - z['j']) < z['r']
     land = {z['name']: {cell_plate(p) for p in new if p['layer'] == 0 and p['id'].startswith('plate-') and in_z(p, z)} for z in ZONES}
-    road = {}; extra = []; deck = []
-    def lamp(i, j, side, ax):
-        dj = .4 * side if ax == 'x' else 0; di = .4 * side if ax == 'y' else 0
-        m = mk('street-lamp', i, j, -(di - dj) * DX, (di + dj) * DY); extra.append(m)
+    road = {}; extra = []; arches = []; deckinfo = {}; clear = set(); LIFT.clear()
     DIRSUF = {(1, 0): 'R', (-1, 0): 'UL', (0, 1): 'L', (0, -1): 'UR'}
-    ROUTES = [  # core arm end -> roundabouts at every bend -> island landing (a bridge with S-bends instead of a ruler-straight line)
-        ('Lighthouse Rock', [(30, 12), (40, 12), (40, 4), (63, 4)]),
-        ('Palm Atoll', [(12, 30), (12, 46), (20, 46), (20, 65)]),
-        ('Volcano Isle', [(-6, 12), (-22, 12), (-22, 20), (-41, 20)]),
-        ('Windmill Farm', [(12, -6), (12, -26), (4, -26), (4, -43)])]
-    arches = []
+    def lamp(i, j, side, ax, h):
+        dj = .4 * side if ax == 'x' else 0; di = .4 * side if ax == 'y' else 0
+        extra.append(mk('street-lamp', i, j, -(di - dj) * DX, (di + dj) * DY - h))
+    ROUTES = [  # core arm end -> roundabouts at every bend -> island landing; every straight span arches up like a brick bridge
+        ('Lighthouse Rock', [(34, 12), (44, 12), (44, 4), (63, 4)]),
+        ('Palm Atoll', [(12, 34), (12, 46), (20, 46), (20, 65)]),
+        ('Volcano Isle', [(-10, 12), (-22, 12), (-22, 20), (-41, 20)]),
+        ('Windmill Farm', [(12, -10), (12, -26), (4, -26), (4, -43)])]
+    RING = {'Lighthouse Rock': 2, 'Palm Atoll': 4, 'Volcano Isle': 4, 'Windmill Farm': 4, 'Harbour Works': 5, 'Fun Fair Island': 4, 'Garden Terrace': 4}
+    for name, s_ in RING.items():                                   # every island gets its own ring road
+        z = zone[name]; ci, cj = z['i'], z['j']
+        for i in range(ci - s_, ci + s_ + 1):
+            for j in range(cj - s_, cj + s_ + 1):
+                if max(abs(i - ci), abs(j - cj)) != s_: continue
+                if abs(i - ci) == s_ and abs(j - cj) == s_: road[(i, j)] = 'plate-roundabout'
+                else: road[(i, j)] = 'plate-road-bike-x' if abs(j - cj) == s_ else 'plate-road-bike-y'
+        a1 = (ci + s_ // 2 + 1, cj - s_); extra.append(mk('car-hot-R', *a1)); extra.append(mk('bike-UL', ci - 1, cj + s_)); 
+        if s_ >= 4: extra.append(mk('car-blue-L', ci - s_, cj + 1)); extra.append(mk('car-amber-UR', ci + s_, cj - 1))
     for name, wp in ROUTES:
         L = land[name]
         for si in range(len(wp) - 1):
@@ -122,34 +131,26 @@ def make_bridges(new, rnd):
                 c_ = (i0 + d[0] * k, j0 + d[1] * k)
                 if c_ in L: road[c_] = 'plate-road-bike-' + ax
                 else: road[c_] = 'DECK'; seg.append(c_)
-            end = wp[si + 1]
-            if si < len(wp) - 2 or True: road[end] = 'plate-roundabout'
-            if si == 0: road.pop(wp[0], None)
-            deck += seg if False else []
+            road[wp[si + 1]] = 'plate-roundabout'
+            m_ = len(seg); A = 70 if m_ >= 8 else 40 if m_ >= 4 else 0
             for n_, (i, j) in enumerate(seg):
-                if n_ % 4 == 2: lamp(i, j, 1 if (n_ // 4) % 2 else -1, ax)
-                if n_ in (0, len(seg) - 1) or (len(seg) > 12 and n_ == len(seg) // 2): arches.append((i, j, ax))
-            for n_, (i, j) in enumerate(seg[:: max(1, len(seg) // 2)][:2]):
+                t = (n_ + 1) / (m_ + 1); h = A * math.sin(math.pi * t)
+                dax = A * math.pi / (m_ + 1) * math.cos(math.pi * t) * (d[0] + d[1])
+                sl = (-dax / DX) if ax == 'x' else (dax / DX)
+                deckinfo[(i, j)] = (ax, h, sl); LIFT[(i, j)] = round(h, 1)
+                if n_ % 4 == 2: lamp(i, j, 1 if (n_ // 4) % 2 else -1, ax, h)
+                if n_ in (0, m_ - 1) or (m_ > 12 and n_ == m_ // 2): arches.append((i, j, ax, h))
+                if h > 14 and n_ % 3 == 1: extra.append(('PIER', i, j, h))
+            for n_, (i, j) in enumerate(seg[:: max(1, m_ // 2)][:2]):
                 vid = ['car-hot', 'car-blue', 'car-amber', 'car-cream'][(n_ + si) % 4]
                 suf = DIRSUF[d] if (n_ + si) % 2 == 0 else DIRSUF[(-d[0], -d[1])]
                 extra.append(mk(vid + '-' + suf, i, j))
             for n_, (i, j) in enumerate(seg[3::7]):
                 extra.append(mk('bike-' + (DIRSUF[d] if n_ % 2 else DIRSUF[(-d[0], -d[1])]), i, j))
-    for (i, j, ax) in arches:
-        m = mk('bridge-arch-' + ax, i, j, 0, 50); m['depth'] = (i + j) * 10 + 8; extra.append(m)
-    # clear whatever stood on the new road cells, then lay the road
-    keep = []
-    for p in new:
-        c = cell_plate(p) if p['layer'] == 0 else cell_obj(p)
-        if c in road and (p['layer'] == 0 or not p['id'].split('-')[0] in ('car', 'bus', 'van', 'bike', 'tram', 'train', 'food')): continue
-        keep.append(p)
-    for (i, j), id_ in road.items():
-        if id_ == 'DECK':
-            ax = 'x' if any(road.get((i + a, j)) for a in (-1, 1)) else 'y'
-            m = mk('bridge-deck-' + ax, i, j, 0, 50); m['depth'] = (i + j) * 10 + 1; keep.append(m)
-        else: keep.append(mk(id_, i, j))
-    keep += extra
-    # ferries between the islands that the bridges do not reach
+        end = wp[-1]; dl = ((wp[-1][0] > wp[-2][0]) - (wp[-1][0] < wp[-2][0]), (wp[-1][1] > wp[-2][1]) - (wp[-1][1] < wp[-2][1]))
+        road[(end[0] + dl[0], end[1] + dl[1])] = 'plate-road-cross'         # the bridge meets the island ring
+    # ferries: terminals + a spur road from each ring to the pier, cars waiting on the quay and cars riding the ferries
+    ferries = []
     def ferry(a, b, axis, fixed):
         za, zb = zone[a], zone[b]
         key = (lambda t: (fixed, t)) if axis == 'j' else (lambda t: (t, fixed))
@@ -157,19 +158,62 @@ def make_bridges(new, rnd):
         def shore(name, c0, s):
             t = c0
             while key(t) in land[name]: t += s
-            return t - s            # last land cell
+            return t - s
         sa = shore(a, ca, sg); sb = shore(b, cb, -sg)
-        ea, eb = sa + sg * 3, sb - sg * 3
-        for t, s in ((sa, sg), (sb, -sg)):
-            i, j = key(t + s); keep.append(mk('pier-dock', i, j))
+        ends = []
+        for name, t, so in ((a, sa, sg), (b, sb, -sg)):
+            ends.append(t + so * 3)
+            extra.append(('PLATE', 'pier-dock', *key(t + so)))
+            for k in range(0, 14):                                    # spur inland until it meets a road
+                c_ = key(t - k * so)
+                if c_ in road:
+                    if road[c_] in ('plate-road-bike-x', 'plate-road-bike-y'): road[c_] = 'plate-road-cross'
+                    break
+                if c_ not in land[name]: break
+                road[c_] = 'plate-road-bike-' + ('y' if axis == 'j' else 'x')
+            lat = (lambda o: (fixed + o, t)) if axis == 'j' else (lambda o: (t, fixed + o))
+            suf = DIRSUF[(0, so) if axis == 'j' else (so, 0)]
+            for o, kind in ((1, 'term'), (-1, 'car'), (-1, 'car2')):
+                c_ = lat(o) if kind != 'car2' else ((fixed + o, t - so) if axis == 'j' else (t - so, fixed + o))
+                if c_ in road or c_ not in land[name]: continue
+                clear.add(c_)
+                extra.append(('PLATE', 'ferry-terminal', *c_) if kind == 'term' else ('PARK', 'car-hot' if kind == 'car' else 'car-cream', suf, *c_))
+        ea, eb = ends
         for ph in (0, .5):
-            i0, j0 = key(ea); i1, j1 = key(eb); f = mk('ferry-boat' if axis == 'j' else 'ferry-boat-x', i0, j0); f['rt'] = [i0, j0, i1, j1, ph]; keep.append(f)
+            i0, j0 = key(ea); i1, j1 = key(eb); f = mk('ferry-boat' if axis == 'j' else 'ferry-boat-x', i0, j0); f['rt'] = [i0, j0, i1, j1, ph]; extra.append(f)
+            dd = (0, sg) if axis == 'j' else (sg, 0)
+            for off, cid in ((-.3, 'car-amber'), (.3, 'car-blue')):
+                r = mk(cid + '-' + DIRSUF[dd], i0, j0); r['rt'] = [i0, j0, i1, j1, ph]; r['rd'] = off; extra.append(r)
     ferry('Harbour Works', 'Lighthouse Rock', 'j', 64)
     ferry('Palm Atoll', 'Harbour Works', 'i', 63)
     ferry('Windmill Farm', 'Garden Terrace', 'i', -44)
     ferry('Fun Fair Island', 'Windmill Farm', 'i', -45)
     ferry('Volcano Isle', 'Fun Fair Island', 'j', -43)
+    # clear whatever stood on the new road cells, then lay the road
+    keep = []
+    for p in new:
+        c = cell_plate(p) if p['layer'] == 0 else cell_obj(p)
+        if p['layer'] == 1 and c in clear and p['id'].split('-')[0] not in ('car', 'bus', 'van', 'bike'): continue
+        if c in road and (p['layer'] == 0 or not p['id'].split('-')[0] in ('car', 'bus', 'van', 'bike', 'tram', 'train', 'food')): continue
+        keep.append(p)
+    for (i, j), id_ in road.items():
+        if id_ == 'DECK':
+            ax, h, sl = deckinfo[(i, j)]
+            m = mk('bridge-deck-' + ax, i, j, 0, 50 - h); m['depth'] = (i + j) * 10 + 1; m['cell'] = [i, j]
+            if abs(sl) > 1e-5: m['sl'] = round(sl, 5)
+            keep.append(m)
+        else: keep.append(mk(id_, i, j))
+    for (i, j, ax, h) in arches:
+        m = mk('bridge-arch-' + ax, i, j, 0, 50 - h); m['depth'] = (i + j) * 10 + 8; keep.append(m)
+    for e in extra:
+        if isinstance(e, tuple):
+            if e[0] == 'PIER':
+                _, i, j, h = e; m = mk('bridge-pier', i, j); H = h + 44; m['h'] = H; m['cy'] = (i + j) * DY - H / 2 + 14; m['depth'] = (i + j) * 10 + .5; keep.append(m)
+            elif e[0] == 'PLATE': keep.append(mk(e[1], e[2], e[3]))
+            elif e[0] == 'PARK': m = mk(e[1] + '-' + e[2], e[3], e[4]); m['park'] = 1; keep.append(m)
+        else: keep.append(e)
     return keep
+LIFT = {}
 
 # ---------- grow the island: ring road + four arms to roundabouts + suburbs + beach (lagoon stays in the SE) ----------
 def expand(ps):
@@ -182,30 +226,31 @@ def expand(ps):
     have = {cell_plate(p) for p in ps if p['layer'] == 0 and p['id'] != 'plate-cloud' and p['cy'] > -300}
     used = {cell_obj(p) for p in ps if p['layer'] == 1}
     C = 12
-    def inland(i, j): di, dj = i - C, j - C; return max(abs(di), abs(dj)) <= 18 and abs(di) + abs(dj) <= 28
+    def inland(i, j): di, dj = i - C, j - C; return max(abs(di), abs(dj)) <= 22 and abs(di) + abs(dj) <= 34
     def mm(i, j): return max(abs(i - C), abs(j - C))
     new = []
     plates = {}
     def P(i, j, id_): plates[(i, j)] = id_
-    for i in range(C - 18, C + 19):
-        for j in range(C - 18, C + 19):
+    for i in range(C - 22, C + 23):
+        for j in range(C - 22, C + 23):
             if not inland(i, j) or (i, j) in have: continue
             m, s = mm(i, j), (i - C) + (j - C)
             if m <= 12:
                 if s >= 9: continue                               # SE harbour lagoon: left as water
                 P(i, j, 'plate-sand' if s >= 7 else ('plate-plaza' if rnd.random() < .78 else rnd.choice(['plate-park', 'plate-garden'])))
             elif m == 13: P(i, j, 'plate-road-bike-x' if j in (C - 13, C + 13) else 'plate-road-bike-y')
-            elif m <= 15: P(i, j, rnd.choice(['plate-grass'] * 4 + ['plate-garden', 'plate-park']))
-            elif m == 16: P(i, j, 'plate-sand')
-            else: P(i, j, 'plate-boardwalk' if m == 18 else 'plate-sand')
+            elif m <= 16: P(i, j, rnd.choice(['plate-grass'] * 4 + ['plate-garden', 'plate-park']))
+            elif m == 17: P(i, j, 'plate-road-bike-x' if j in (C - 17, C + 17) else 'plate-road-bike-y')      # outer ring road
+            elif m <= 19: P(i, j, rnd.choice(['plate-park'] * 3 + ['plate-grass', 'plate-garden']))
+            else: P(i, j, 'plate-boardwalk' if m == 22 else 'plate-sand')
     # arms continue from the old road ends out to a roundabout on the beach
-    for k in range(13, 17):
+    for k in range(13, 21):
         for (i, j, ax) in [(C, C - k, 'y'), (C, C + k, 'y'), (C - k, C, 'x'), (C + k, C, 'x')]:
-            if mm(i, j) == 13: P(i, j, 'plate-road-cross')
-            elif mm(i, j) == 16: P(i, j, 'plate-roundabout')
+            if mm(i, j) in (13, 17): P(i, j, 'plate-road-cross')
+            elif mm(i, j) == 20: P(i, j, 'plate-roundabout')
             else: P(i, j, 'plate-road-bike-' + ax)
-    for (i, j) in [(C - 13, C - 13), (C + 13, C - 13), (C - 13, C + 13), (C + 13, C + 13)]: P(i, j, 'plate-roundabout')   # ring corners
-    for k in (17, 18):
+    for (i, j) in [(C - 13, C - 13), (C + 13, C - 13), (C - 13, C + 13), (C + 13, C + 13), (C - 17, C - 17), (C + 17, C - 17), (C - 17, C + 17), (C + 17, C + 17)]: P(i, j, 'plate-roundabout')   # ring corners
+    for k in (21, 22):
         for (i, j) in [(C, C - k), (C, C + k), (C - k, C), (C + k, C)]:
             if inland(i, j): P(i, j, 'plate-road-bike-' + ('y' if i == C else 'x'))
     for (i, j), id_ in plates.items(): new.append(mk(id_, i, j))
@@ -217,11 +262,11 @@ def expand(ps):
         placed.add((i, j)); new.append(mk(id_, i, j, dx, dy))
     for (i, j), id_ in plates.items():
         m = mm(i, j)
-        if id_ in ('plate-grass', 'plate-garden', 'plate-park') and m >= 14:
+        if id_ in ('plate-grass', 'plate-garden', 'plate-park') and m >= 14 and m != 17:
             r = rnd.random()
             if arms(i, j): 
                 if r < .3: O(rnd.choice(['bush-round', 'bush-hedge', 'flowerbed']), i, j)
-            elif m == 14 and r < .55: O(rnd.choice(['house-azure', 'house-sunset', 'house-magenta']), i, j)
+            elif m in (14, 16) and r < .5: O(rnd.choice(['house-azure', 'house-sunset', 'house-magenta']), i, j)
             elif r < .6: O(rnd.choice(['tree-green', 'tree-green', 'tree-blossom', 'tree-amber', 'tree-hot', 'tree-tall', 'bush-round']), i, j, rnd.randint(-22, 22), rnd.randint(-6, 6))
         elif m <= 12 and not arms(i, j) and id_ != 'plate-sand':
             di, dj = i - C, j - C
@@ -239,10 +284,10 @@ def expand(ps):
             elif r < .26: O('beach-umbrella', i, j)
     # street lamps along the ring, benches by the beach, a lifeguard hut and lighthouse on the coast
     for (i, j), id_ in plates.items():
-        if mm(i, j) == 14 and (i + j) % 4 == 0 and not arms(i, j): O('street-lamp', i, j)
-    O('lifeguard-hut', C - 17, C + 5); O('lighthouse', C + 13, C - 16); O('lighthouse', C - 16, C + 14)
+        if mm(i, j) in (14, 18) and (i + j) % 4 == 0 and not arms(i, j): O('street-lamp', i, j)
+    O('lifeguard-hut', C - 20, C + 5); O('lighthouse', C + 14, C - 19); O('lighthouse', C - 19, C + 14)
     # traffic on the ring road (R drives along +i on the horizontal sides, L along +j on the vertical sides)
-    for id_, i, j in [('car-blue-R', 2, C - 13), ('bus-R', 17, C - 13), ('car-amber-R', 5, C + 13), ('van-R', 18, C + 13), ('car-cream-L', C - 13, 4), ('van-L', C - 13, 19), ('car-hot-L', C + 13, 4), ('bus-L', C + 13, 18), ('food-truck-R', 9, C - 13), ('car-hot-R', 22, C + 13), ('car-cream-R', 10, C + 13)]:
+    for id_, i, j in [('car-blue-R', 2, C - 13), ('bus-R', 17, C - 13), ('car-amber-R', 5, C + 13), ('van-R', 18, C + 13), ('car-cream-L', C - 13, 4), ('van-L', C - 13, 19), ('car-hot-L', C + 13, 4), ('bus-L', C + 13, 18), ('food-truck-R', 9, C - 13), ('car-hot-R', 22, C + 13), ('car-cream-R', 10, C + 13), ('car-hot-R', 4, C - 17), ('bus-R', 20, C - 17), ('car-blue-UL', 9, C + 17), ('van-UL', 26, C + 17), ('car-amber-L', C - 17, 2), ('bus-L', C - 17, 21), ('car-cream-UR', C + 17, 22), ('bike-L', C + 17, 8), ('bike-R', 14, C + 17), ('bike-UL', 20, C + 13), ('bike-UR', C - 13, 10)]:
         placed.discard((i, j)); placed.add((i, j)); new.append(mk(id_, i, j))
     new += make_islands(ps)
     new = make_bridges(new, rnd)
@@ -251,7 +296,7 @@ def expand(ps):
 pieces = []
 world['ps'] = expand(world['ps'])
 for p in world['ps']:
-    pieces.append(dict(id=p['id'], img=reg(p['file'], p['w']), x=round(p['cx'], 1), y=round(p['cy'], 1), w=round(p['w'], 1), h=round(p['h'], 1), layer=p['layer'], depth=round(p['depth'], 2), **({'rt': p['rt']} if 'rt' in p else {})))
+    pieces.append(dict(id=p['id'], img=reg(p['file'], p['w']), x=round(p['cx'], 1), y=round(p['cy'], 1), w=round(p['w'], 1), h=round(p['h'], 1), layer=p['layer'], depth=round(p['depth'], 2), **{k: p[k] for k in ('rt', 'rd', 'sl', 'park', 'cell') if k in p}))
 items = []
 for id_, m in cat.items():
     k = K.get(id_); w = m['w'] * (k or 1); h = m['h'] * (k or 1)
@@ -272,6 +317,6 @@ def in_zone(p):
 cp_ = [q for q in pieces if not in_zone(q)]
 cx_ = [q['x'] - q['w'] / 2 for q in cp_] + [q['x'] + q['w'] / 2 for q in cp_]; cy_ = [q['y'] - q['h'] / 2 for q in cp_] + [q['y'] + q['h'] / 2 for q in cp_]
 core = [min(cx_), max(cx_), min(cy_), max(cy_)]
-json.dump(dict(pieces=pieces, box=box, core=core, zones=ZONES), open(OUT + '/data/world.json', 'w'), separators=(',', ':'))
+json.dump(dict(pieces=pieces, box=box, core=core, zones=ZONES, lift={f'{i},{j}': h for (i, j), h in LIFT.items()}), open(OUT + '/data/world.json', 'w'), separators=(',', ':'))
 json.dump(items, open(OUT + '/data/catalog.json', 'w'), separators=(',', ':'))
 print(len(pieces), 'pieces,', len(items), 'catalog,', len(need), 'images')
