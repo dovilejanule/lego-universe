@@ -511,3 +511,5 @@ a.pill{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 #tl .grp.solo button.on i,#tl .grp.solo button.on span{color:#fff!important}
 #tl .grp button:focus{outline:none!important}
 #tl .grp button:focus-visible{outline:2px solid #2b9fe3!important;outline-offset:2px}
+#tl button.inst{position:relative!important}
+#tl button.inst[data-tip]:hover::after{left:50%!important;right:auto!important;transform:translateX(-50%)!important;bottom:calc(100% + 12px)!important}
