@@ -13,7 +13,9 @@ const cam = { x: 0, y: 900, z: 0.2, tz: 0.2, ax: 0, ay: 0, asx: 0, asy: 0, vx: 0
 let fly = null, tour = null;
 let pieces = [], catalog = [], catById = {}, box = [-2600, 2700, -1400, 2900];
 const imgs = {};
-let now = 0, t0 = 0, motionOn = !reduceMotion, tod = 0, todTarget = 0;
+let now = 0, t0 = 0, motionOn = !reduceMotion;
+let clock = 10.5, auto = true, clockTween = null, zones = [], core = null;
+const DAY_SECONDS = 150;                       // one full 24-hour day in real seconds
 let hover = null, selected = null, buildMode = false, brush = null, erase = false;
 let ptr = { x: -1, y: -1, in: false };
 let uidN = 0;
@@ -30,7 +32,7 @@ const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^
 const w2s = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
 const s2w = (x, y) => [(x - W / 2) / cam.z + cam.x, (y - H / 2) / cam.z + cam.y];
 const cellOf = (wx, wy) => { const a = wx / DX, b = wy / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
-const pretty = id => (catById[id] && catById[id].title) || id.replace(/[-_]/g, ' ');
+const pretty = id => ((catById[id] && catById[id].title) || id.replace(/[-_]/g, ' ')).replace(/ \((toward|facing)[^)]*\)/i, '');
 
 /* ---------- districts (cell coordinates on the island grid) ---------- */
 const DISTRICTS = [
@@ -45,9 +47,9 @@ const DISTRICTS = [
 ];
 const dxy = d => d.all ? fitView() : { x: (d.i - d.j) * DX, y: (d.i + d.j) * DY, z: d.z };
 function fitView() {
-  const bw = box[1] - box[0], bh = box[3] - box[2];
+  const b = core || box, bw = b[1] - b[0], bh = b[3] - b[2];
   const mob = W < 820;
-  return { x: (box[0] + box[1]) / 2, y: (box[2] + box[3]) / 2 + (mob ? 0 : 40), z: Math.min(W / bw, (H - (mob ? 160 : 60)) / bh) * 0.96 };
+  return { x: (b[0] + b[1]) / 2, y: (b[2] + b[3]) / 2 + (mob ? 0 : 40), z: Math.min(W / bw, (H - (mob ? 160 : 60)) / bh) * 0.96 };
 }
 
 /* ---------- motion rules ---------- */
@@ -56,7 +58,7 @@ function kindOf(p) {
   const id = p.id;
   if (p.layer === 0) return id === 'plate-water' ? 'water' : id === 'plate-cloud' ? 'cloudplate' : null;
   const head = id.split('-')[0];
-  if (MOVERS[head] && /-[LR]$/.test(id)) return 'mover';
+  if (MOVERS[head] && /-(L|R|UL|UR)$/.test(id)) return 'mover';
   if (head === 'fig') return 'fig';
   if (/^(sailboat|ferry-boat|palm-island)/.test(id)) return 'boat';
   if (/^(tree|bush|plant|flowerbed|palm)/.test(id)) return 'sway';
@@ -122,7 +124,7 @@ const LD = (() => {
 async function boot() {
   resize();
   const [wj, cj] = await Promise.all([fetch('data/world.json').then(r => r.json()), fetch('data/catalog.json').then(r => r.json())]);
-  catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box;
+  catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || [];
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
   const list = [...need]; let done = 0;
   await Promise.all(list.map(n => new Promise(res => {
@@ -149,6 +151,7 @@ async function boot() {
 function mkPiece(o) {
   const p = Object.assign({ ox: 0, oy: 0, bounce: -1e9, born: 0, hov: 0 }, o);
   p.im = imgs[p.img]; p.kind = kindOf(p); p.ph = hash(p.uid) * 6.283; p.dyn = p.depth;
+  if (p.kind === 'mover') p.home = { x: p.x, y: p.y };
   return p;
 }
 function buildPieces(base) {
@@ -198,32 +201,71 @@ function updateCam(dt) {
   }
 }
 
-/* ---------- guardrails: vehicles stay on roads/rails, minifigs stay on walkable ground ---------- */
-const ROAD_IDS = new Set(['plate-road-straight-x', 'plate-road-straight-y', 'plate-crosswalk', 'plate-roundabout', 'plate-road-corner', 'plate-road-cross']);
-const WALK_IDS = new Set(['plate-plaza', 'plate-boardwalk', 'plate-sand', 'plate-grass', 'plate-garden', 'plate-park', 'plate-crosswalk']);
+/* ---------- traffic: vehicles live on a road graph, keep to a lane, turn at junctions, U-turn at dead ends ---------- */
+const ROAD_AX = { 'plate-road-straight-x': 'x', 'plate-road-straight-y': 'y' };
+const ROADISH = new Set(['plate-road-straight-x', 'plate-road-straight-y', 'plate-crosswalk', 'plate-roundabout', 'plate-road-corner', 'plate-road-cross']);
 const keyOf = (i, j) => i + ',' + j;
-const anchorCell = p => { const a = p.x / DX, b = (p.y + p.h / 2 - 14) / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
+const anchorCell = p => { const q = p.home || p, a = q.x / DX, b = (q.y + p.h / 2 - 14) / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
 const plateCell = p => { const a = p.x / DX, b = p.y / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
+const DIRS4 = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const SUFFIX = { '1,0': 'R', '0,1': 'L', '-1,0': 'UL', '0,-1': 'UR' }, DIR_OF = { R: [1, 0], L: [0, 1], UL: [-1, 0], UR: [0, -1] };
+const LANE = .17, LEN = { straight: 1, turn: .95, uturn: 1.5, bounce: 1 };
+const rot90 = d => [-d[1], d[0]], same = (a, b) => a[0] === b[0] && a[1] === b[1];
+const SPEEDS = { car: [.9, 1.3], bus: [.65, .85], van: [.8, 1.05], food: [.55, .75], bike: [.4, .6], tram: [.7, .85], train: [.9, 1.1] };
+let roadMap = new Map(), railMap = new Map(), agents = [];
+const allows = (cell, d) => !!cell && (cell === 'xy' || cell === (d[0] ? 'x' : 'y'));
+const canStep = (map, i, j, d) => allows(map.get(keyOf(i, j)), d) && allows(map.get(keyOf(i + d[0], j + d[1])), d);
+function choose(a) {
+  const opts = DIRS4.filter(d => !(d[0] === -a.din[0] && d[1] === -a.din[1]) && canStep(a.map, a.i, a.j, d));
+  if (!opts.length) { a.dout = [-a.din[0], -a.din[1]]; a.type = a.rail ? 'bounce' : 'uturn'; return; }
+  const straight = opts.find(d => same(d, a.din));
+  a.dout = straight && (opts.length === 1 || Math.random() < .62) ? straight : opts[Math.floor(Math.random() * opts.length)];
+  a.type = same(a.dout, a.din) ? 'straight' : 'turn';
+}
 function planMotion() {
-  const roads = new Set(), rails = new Set(), walk = new Set(), blocked = new Set();
+  roadMap = new Map(); railMap = new Map(); agents = [];
+  const rails = new Set(), blocked = new Set();
   for (const p of pieces) {
-    if (p.layer === 0) { const k = keyOf(...plateCell(p)); if (ROAD_IDS.has(p.id)) roads.add(k); else if (p.id === 'plate-rail') rails.add(k); if (WALK_IDS.has(p.id)) walk.add(k); }
+    if (p.layer === 0) { const [i, j] = plateCell(p); if (ROADISH.has(p.id)) roadMap.set(keyOf(i, j), ROAD_AX[p.id] || 'xy'); else if (p.id === 'plate-rail') rails.add(keyOf(i, j)); }
     else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig') blocked.add(keyOf(...anchorCell(p)));
   }
+  for (const k of rails) { const [i, j] = k.split(',').map(Number); railMap.set(k, rails.has(keyOf(i + 1, j)) || rails.has(keyOf(i - 1, j)) ? 'x' : rails.has(keyOf(i, j + 1)) || rails.has(keyOf(i, j - 1)) ? 'y' : 'x'); }
+  for (const k of blocked) { roadMap.delete(k); railMap.delete(k); }       // anything built on a road closes it
   for (const p of pieces) {
-    p.lane = null;
-    if (p.kind !== 'mover' && p.kind !== 'fig') continue;
-    const head = p.id.split('-')[0], R = p.id.endsWith('-R'), ax = R ? [1, 0] : [0, 1], [i, j] = anchorCell(p);
-    const ok = p.kind === 'fig' ? (a, b) => walk.has(keyOf(a, b)) && !blocked.has(keyOf(a, b))
-      : head === 'train' ? (a, b) => rails.has(keyOf(a, b)) && !blocked.has(keyOf(a, b))
-      : head === 'tram' ? (a, b) => (rails.has(keyOf(a, b)) || roads.has(keyOf(a, b))) && !blocked.has(keyOf(a, b))
-      : (a, b) => roads.has(keyOf(a, b)) && !blocked.has(keyOf(a, b));
-    const cap = p.kind === 'fig' ? 2 : 40, run = s => { let n = 0; while (n < cap && ok(i + s * (n + 1) * ax[0], j + s * (n + 1) * ax[1])) n++; return n; };
-    const standing = p.kind === 'fig' ? walk.has(keyOf(i, j)) : ok(i, j);
-    const back = standing ? run(-1) : 0, fwd = standing ? run(1) : 0;
-    const smin = -back - .35, smax = fwd + .35;
-    p.lane = (standing && smax - smin >= 2) ? { smin, smax, span: smax - smin, R } : { parked: true, R };
+    if (p.kind !== 'mover') continue; p.ag = null;
+    const head = p.id.split('-')[0], suf = p.id.match(/-(UL|UR|L|R)$/)[1], base = p.id.replace(/-(UL|UR|L|R)$/, '');
+    const rail = head === 'train' || head === 'tram', map = rail ? railMap : roadMap, [i, j] = anchorCell(p), d = DIR_OF[suf];
+    if (!allows(map.get(keyOf(i, j)), d)) continue;                         // parked in a lot, not on a road
+    const [lo, hi] = SPEEDS[head] || [.8, 1];
+    const a = { p, map, rail, base, i, j, din: d, dout: d, type: 'straight', u: .5, speed: lo + hash(p.uid) * (hi - lo), wait: 0, pos: [i, j], hd: d };
+    choose(a); p.ag = a; agents.push(a);
   }
+}
+const bez2 = (P0, P1, P2, u) => { const v = 1 - u; return [v * v * P0[0] + 2 * v * u * P1[0] + u * u * P2[0], v * v * P0[1] + 2 * v * u * P1[1] + u * u * P2[1]]; };
+const bez3 = (P0, c1, c2, P3, u) => { const v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, d = u * u * u; return [a * P0[0] + b * c1[0] + c * c2[0] + d * P3[0], a * P0[1] + b * c1[1] + c * c2[1] + d * P3[1]]; };
+function pathPos(a) {
+  const C = [a.i, a.j], u = a.u, di = a.din, dout = a.dout, od = rot90(di), oo = rot90(dout);
+  const P0 = [C[0] - di[0] * .5 + od[0] * LANE, C[1] - di[1] * .5 + od[1] * LANE];
+  if (a.type === 'straight') return [P0[0] + di[0] * u, P0[1] + di[1] * u, di];
+  if (a.type === 'turn') { const P2 = [C[0] + dout[0] * .5 + oo[0] * LANE, C[1] + dout[1] * .5 + oo[1] * LANE], P1 = di[0] ? [P2[0], P0[1]] : [P0[0], P2[1]]; const q = bez2(P0, P1, P2, u); return [q[0], q[1], u < .5 ? di : dout]; }
+  if (a.type === 'uturn') { const P3 = [C[0] - di[0] * .5 + oo[0] * LANE, C[1] - di[1] * .5 + oo[1] * LANE], c1 = [P0[0] + di[0] * .95, P0[1] + di[1] * .95], c2 = [P3[0] + di[0] * .95, P3[1] + di[1] * .95]; const q = bez3(P0, c1, c2, P3, u); return [q[0], q[1], u < .3 ? di : u < .7 ? oo : dout]; }
+  const Pm = [C[0] + di[0] * .15 + od[0] * LANE, C[1] + di[1] * .15 + od[1] * LANE], P2 = [C[0] - di[0] * .5 + oo[0] * LANE, C[1] - di[1] * .5 + oo[1] * LANE];   // bounce (rail terminus)
+  return u < .5 ? [lerp(P0[0], Pm[0], u * 2), lerp(P0[1], Pm[1], u * 2), di] : [lerp(Pm[0], P2[0], (u - .5) * 2), lerp(Pm[1], P2[1], (u - .5) * 2), dout];
+}
+function stepAgents(dt) {
+  for (const a of agents) { const q = pathPos(a); a.pos = [q[0], q[1]]; a.hd = q[2]; }
+  for (const a of agents) {
+    if (a.wait > 0) { a.wait -= dt; continue; }
+    let sp = a.speed;
+    for (const b of agents) {                                                // keep a gap to whoever is ahead in the same direction
+      if (b === a) continue; const dx = b.pos[0] - a.pos[0], dy = b.pos[1] - a.pos[1], fwd = dx * a.hd[0] + dy * a.hd[1];
+      if (fwd > .08 && fwd < .62 && Math.abs(dx * a.hd[1] - dy * a.hd[0]) < .3 && b.hd[0] * a.hd[0] + b.hd[1] * a.hd[1] > .5) { sp = 0; break; }
+    }
+    const prev = a.u; a.u += sp * dt / LEN[a.type];
+    if (a.type === 'bounce' && prev < .5 && a.u >= .5) { a.u = .5; a.wait = 1.6 + hash(a.p.uid) * 1.4; }
+    if (a.u >= 1) { a.u -= 1; a.i += a.dout[0]; a.j += a.dout[1]; a.din = a.dout; if (!a.map.has(keyOf(a.i, a.j))) { a.dead = true; continue; } choose(a); }
+  }
+  if (agents.some(a => a.dead)) { agents.filter(a => a.dead).forEach(a => { a.p.ag = null; }); agents = agents.filter(a => !a.dead); }
 }
 
 /* ---------- per-piece animation ---------- */
@@ -248,22 +290,15 @@ function animate(p, t) {
     switch (k) {
       case 'water': oy += Math.sin(t * 1.4 + (p.x * .004 + p.y * .006)) * 4; break;
       case 'cloudplate': oy += Math.sin(t * .6 + ph) * 5; break;
-      case 'mover': case 'fig': {
-        const L = p.lane, head = p.id.split('-')[0], isFig = k === 'fig';
-        if (!L || L.parked) {                              // parked: idle engine / breathing
-          if (isFig) { rot += Math.sin(t * 1.6 + ph) * .012; oy -= Math.abs(Math.sin(t * 1.6 + ph)) * 1.2; }
-          else oy += Math.sin(t * 22 + ph) * .5;
-          break;
-        }
-        const sp = isFig ? .22 : MOVERS[head][0];
-        const s = L.smin + ((t * sp + ph / 6.283 * L.span) % L.span);
-        const dirx = L.R ? 1 : -1;
-        ox += s * dirx * DX; oy += s * DY; p.dyn = p.depth + s * 10; p.s = s;
-        al *= clamp(Math.min(s - L.smin, L.smax - s) / (isFig ? .45 : .8), 0, 1);
-        if (isFig) { const w = Math.sin(t * 7 + ph); oy -= Math.abs(w) * 4; rot += w * .035; }
-        else { oy += Math.sin(t * 14 + ph) * .8; rot += Math.sin(t * 9 + ph) * .002; }
-        break;
+      case 'mover': {
+        const g = p.ag;
+        if (!g) { oy += Math.sin(t * 22 + ph) * .5; break; }                  // parked: engine idling
+        const sid = g.base + '-' + SUFFIX[g.hd[0] + ',' + g.hd[1]], m = catById[sid];
+        if (m && p.spr !== sid) { p.spr = sid; p.im = imgs[m.img]; p.w = m.w; p.h = m.h; }
+        p.x = (g.pos[0] - g.pos[1]) * DX; p.y = (g.pos[0] + g.pos[1]) * DY - p.h / 2 + 14; p.dyn = (g.pos[0] + g.pos[1]) * 10 + 5;
+        oy += Math.sin(t * 14 + ph) * .8; rot += Math.sin(t * 9 + ph) * .002; break;
       }
+      case 'fig': { const w = Math.sin(t * 1.7 + ph); rot += w * .014; oy -= Math.abs(w) * 1.6; ox += Math.sin(t * .6 + ph) * 3; break; }
       case 'boat': oy += Math.sin(t * 1.3 + ph) * 4; rot += Math.sin(t * 1 + ph) * .022; ox += Math.sin(t * .35 + ph) * 16; break;
       case 'sway': rot += Math.sin(t * 1.1 + ph + p.x * .002) * .018; break;
       case 'cloud': ox += Math.sin(t * .07 + ph) * 240; oy += Math.sin(t * .5 + ph) * 5; break;
@@ -285,7 +320,7 @@ function emit(dt) {
     if (p.id === 'volcano' && Math.random() < dt * 5) particles.push({ x: p.x + (Math.random() - .5) * 20, y: p.y - p.h * .38, vx: (Math.random() - .3) * 20, vy: -45 - Math.random() * 25, life: 0, max: 2.4, r: 14 + Math.random() * 10, col: Math.random() < .25 ? '255,150,60' : '130,130,140', grow: 1 });
     if (p.id === 'fountain' && Math.random() < dt * 22) particles.push({ x: p.x + (Math.random() - .5) * 10, y: p.y - p.h * .22, vx: (Math.random() - .5) * 38, vy: -150 - Math.random() * 60, life: 0, max: .9, r: 3.5, col: '120,200,245', g: 330 });
     if (/^(food-truck|train-station|lighthouse)/.test(p.id) && Math.random() < dt * .8) particles.push({ x: p.x, y: p.y - p.h * .42, vx: 12, vy: -20, life: 0, max: 2, r: 8, col: '255,252,245', grow: 1 });
-    if (p.id === 'train-R' || p.id === 'train-L') { if (p.a && Math.random() < dt * 3) particles.push({ x: p.x + p.a.ox, y: p.y + p.a.oy - p.h * .3, vx: 8, vy: -22, life: 0, max: 1.6, r: 7, col: '255,252,245', grow: 1 }); }
+    if (p.id.startsWith('train-')) { if (p.a && Math.random() < dt * 3) particles.push({ x: p.x + p.a.ox, y: p.y + p.a.oy - p.h * .3, vx: 8, vy: -22, life: 0, max: 1.6, r: 7, col: '255,252,245', grow: 1 }); }
   }
   if (particles.length > 600) particles.splice(0, particles.length - 600);
 }
@@ -316,10 +351,10 @@ function drawSea() {
 
 /* ---------- endless world: deterministic brick decorations in every chunk of ocean/sky ---------- */
 const CH = 9, far = new Map();
-const FAR_TYPES = [['sailboat-hot', 0], ['sailboat-amber', 0], ['sailboat-amber', 0], ['rock-cluster', 0], ['palm-island', 0], ['palm-island', 0], ['lighthouse', 0], ['cloud-a', 1], ['cloud-b', 1], ['cloud-c', 1], ['hot-air-balloon', 1], ['sky-whale', 1], ['floating-island', 1], ['ferry-boat', 0]];
+const FAR_TYPES = [['sailboat-hot', 0], ['sailboat-amber', 0], ['sailboat-amber', 0], ['rock-cluster', 0], ['cloud-a', 1], ['cloud-b', 1], ['cloud-c', 1], ['hot-air-balloon', 1], ['sky-whale', 1], ['floating-island', 1], ['ferry-boat', 0]];
 function chunk(ci, cj) {
   const k = ci + ',' + cj; let c = far.get(k); if (c) return c;
-  c = []; const r = hash('c' + k), n = r < .3 ? 0 : r < .66 ? 1 : r < .9 ? 2 : 3;
+  c = []; const r = hash('c' + k), n = r < .5 ? 0 : r < .85 ? 1 : 2;
   for (let q = 0; q < n; q++) {
     const h1 = hash('a' + k + q), h2 = hash('b' + k + q), h3 = hash('d' + k + q), [id, air] = FAR_TYPES[Math.floor(h3 * FAR_TYPES.length)], m = catById[id]; if (!m) continue;
     const i = ci * CH + Math.floor(h1 * CH), j = cj * CH + Math.floor(h2 * CH), cx = (i - j) * DX, cy = (i + j) * DY;
@@ -334,7 +369,8 @@ function farVisible() {
   const i0 = Math.floor(Math.min(...cs.map(c => c[0])) / CH), i1 = Math.floor(Math.max(...cs.map(c => c[0])) / CH), j0 = Math.floor(Math.min(...cs.map(c => c[1])) / CH), j1 = Math.floor(Math.max(...cs.map(c => c[1])) / CH);
   const stride = Math.max(1, Math.ceil(Math.sqrt((i1 - i0 + 1) * (j1 - j0 + 1) / 2200)));   // zoomed far out: thin the scan so it stays fast
   for (let ci = Math.floor(i0 / stride) * stride; ci <= i1; ci += stride) for (let cj = Math.floor(j0 / stride) * stride; cj <= j1; cj += stride) {
-    if (ci * CH < 30 && ci * CH + CH > -12 && cj * CH < 30 && cj * CH + CH > -12) continue;   // keep the main island's footprint clear
+    if (ci * CH < 30 && ci * CH + CH > -12 && cj * CH < 30 && cj * CH + CH > -12) continue;
+    if (zones.some(z => Math.abs(ci * CH + CH / 2 - z.i) < z.r + CH && Math.abs(cj * CH + CH / 2 - z.j) < z.r + CH)) continue;   // designed islands stay clean   // keep the main island's footprint clear
     for (const p of chunk(ci, cj)) out.push(p);
   }
   return out;
@@ -343,7 +379,7 @@ function farVisible() {
 /* ---------- bricks that fly: LEGO seagulls with two wing frames ---------- */
 const BIRDS = Array.from({ length: 300 }, (_, n) => ({ x: hash('bx' + n) * 12000, y: hash('by' + n) * 8000, v: n % 2 ? 'a' : 'b', R: hash('bd' + n) > .45, sp: .55 + hash('bs' + n) * .7, ph: hash('bp' + n) * 6.28 }));
 function drawBirds(t) {
-  const band = clamp(Math.ceil(Math.log2(.14 / cam.z)), 0, 3), WX = 12000 * 2 ** band, WY = 8000 * 2 ** band, n = Math.min(BIRDS.length, 18 * 4 ** band);
+  const band = clamp(Math.ceil(Math.log2(.14 / cam.z)), 0, 3), VW = Math.max(W, H * 1.6) / cam.z * 1.3, WX = 12000 * 2 ** Math.max(band, Math.ceil(Math.log2(Math.max(1, VW / 12000)))), WY = WX * .667, n = Math.min(BIRDS.length, 18 * 4 ** band);
   for (let q = 0; q < n; q++) {
     const b = BIRDS[q];
     const px = b.x * 2 ** band + (b.R ? 1 : -1) * DX * b.sp * t, py = b.y * 2 ** band + DY * b.sp * t;
@@ -355,15 +391,44 @@ function drawBirds(t) {
   }
 }
 
-/* ---------- time of day ---------- */
-const SKY = [['#4fb0ea', '#4fb0ea'], ['#e98aa5', '#e98aa5'], ['#10244d', '#10244d']];
-const TINT = [[255, 255, 255, 0], [255, 168, 120, .30], [38, 62, 150, .62]];
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+/* ---------- time of day: dawn -> morning -> day -> dusk -> night, on a continuous 24-hour clock ---------- */
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const KEYS = [   // hour, sea colour, tint rgba (multiplied over the scene), how dark (0..1) for lights
+  [0, '#10244d', [38, 62, 150, .62], 1], [4.6, '#10244d', [38, 62, 150, .62], 1], [6.2, '#f2a2b8', [255, 190, 170, .28], .4], [8, '#8fcbf0', [255, 238, 222, .07], 0],
+  [10.5, '#4fb0ea', [255, 255, 255, 0], 0], [16.5, '#4fb0ea', [255, 255, 255, 0], 0], [18.4, '#e98aa5', [255, 168, 120, .30], .3], [20.2, '#4a4a8c', [120, 100, 170, .5], .8],
+  [21.8, '#10244d', [38, 62, 150, .62], 1], [24, '#10244d', [38, 62, 150, .62], 1]].map(k => [k[0], hex(k[1]), k[2], k[3]]);
 function todColors() {
-  const i = Math.min(1, Math.floor(tod)), f = tod - i, j = Math.min(2, i + 1);
-  const top = mix(hex(SKY[i][0]), hex(SKY[j][0]), f);
-  return { top: `rgb(${top.map(Math.round)})`, tint: mix(TINT[i], TINT[j], f) };
+  let i = 0; while (i < KEYS.length - 2 && clock >= KEYS[i + 1][0]) i++;
+  const A = KEYS[i], B = KEYS[i + 1], f = clamp((clock - A[0]) / (B[0] - A[0]), 0, 1), e = f * f * (3 - 2 * f);
+  const sky = mix(A[1], B[1], e);
+  return { top: `rgb(${sky.map(Math.round)})`, tint: mix(A[2], B[2], e), night: lerp(A[3], B[3], e) };
+}
+const phaseOf = h => h >= 5 && h < 8.6 ? 0 : h >= 8.6 && h < 17 ? 1 : h >= 17 && h < 20.6 ? 2 : 3;
+function setClock(h) {            // jump to a time of day with a smooth sweep of the clock
+  auto = false; $('#btnAuto').classList.remove('on');
+  let to = h; while (to < clock) to += 24; clockTween = { from: clock, to, t: now, dur: Math.min(2.2, .6 + (to - clock) * .12) };
+}
+function stepClock(dt) {
+  if (clockTween) { const k = clamp((now - clockTween.t) / clockTween.dur, 0, 1); clock = (lerp(clockTween.from, clockTween.to, easeIO(k))) % 24; if (k >= 1) clockTween = null; }
+  else if (auto && motionOn) clock = (clock + dt * 24 / DAY_SECONDS) % 24;
+}
+
+/* ---------- lit windows: warm light masks cut out of each building sprite at night ---------- */
+const lightMasks = new Map(); let maskBudget = 0;
+const NO_LIGHT = /^(plate-|tree|bush|plant|flowerbed|cloud|fig-|sailboat|rock|hot-air|sky-whale|floating|icon-|palm|bird|mountain|volcano|beach|bench|trash|mailbox)/;
+function lightMaskFor(p) {
+  if (p.layer === 0 || NO_LIGHT.test(p.id)) return null;
+  const im = p.im; let m = lightMasks.get(im); if (m !== undefined) return m;
+  if (maskBudget <= 0) return null; maskBudget--;
+  const w = im.naturalWidth, h = im.naturalHeight, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0); const id = x.getImageData(0, 0, w, h), d = id.data; let n = 0;
+  for (let q = 0; q < d.length; q += 4) {
+    const r = d[q], g = d[q + 1], b = d[q + 2], al = d[q + 3];
+    if (al > 200 && r > 236 && g > 214 && b > 130 && b < 205 && r - b > 55) { d[q] = 255; d[q + 1] = 214; d[q + 2] = 120; d[q + 3] = 255; n++; } else d[q + 3] = 0;
+  }
+  if (n < 6) { lightMasks.set(im, null); return null; }
+  x.putImageData(id, 0, 0); lightMasks.set(im, c); return c;
 }
 
 /* ---------- render ---------- */
@@ -374,7 +439,8 @@ function resize() {
 function frame(ms) {
   const t = ms / 1000, dt = Math.min(.05, t - now || .016); now = t;
   if (!t0) t0 = t;
-  tod += (todTarget - tod) * Math.min(1, dt * 2.2); if (Math.abs(tod - todTarget) < .003) tod = todTarget;
+  stepClock(dt); maskBudget = 3; if (motionOn) stepAgents(dt);
+  if (now - (frame.lastClk || 0) > .5) { frame.lastClk = now; const hh = Math.floor(clock), mm = Math.floor((clock - hh) * 60); $('#clk').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); const ph = phaseOf(clock); document.querySelectorAll('#tod button').forEach((b, n) => b.classList.toggle('on', n === ph)); }
   updateCam(dt);
   const col = todColors();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -413,11 +479,13 @@ function frame(ms) {
   // tint (night/dusk)
   if (col.tint[3] > .01) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(${col.tint.slice(0, 3).map(Math.round)},${col.tint[3]})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
   // lamp glows + vehicle headlights
-  if (tod > .5) {
-    const a = clamp((tod - .5) / 1.2, 0, 1); ctx.globalCompositeOperation = 'lighter';
+  if (col.night > .12) {
+    const a = col.night; ctx.globalCompositeOperation = 'lighter';
     const glow = (sx, sy, r, c, k) => { const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); gg.addColorStop(0, `rgba(${c},${k * a})`); gg.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = gg; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); };
     for (const p of vis) {
       const o = p.a;
+      const lm = z > .1 ? lightMaskFor(p) : null;
+      if (lm) { const [bx, by] = w2s(p.x + o.ox, p.y + o.oy + p.h / 2), lw = p.w * z * o.sc * o.sx, lh = p.h * z * o.sc; ctx.save(); ctx.translate(bx, by); if (o.rot) ctx.rotate(o.rot); ctx.globalAlpha = a * (.82 + .18 * Math.sin(t * .8 + p.ph)); ctx.shadowColor = 'rgba(255,190,80,.95)'; ctx.shadowBlur = 9 * DPR * Math.min(1, z * 3); ctx.drawImage(lm, -lw / 2, -lh, lw, lh); ctx.restore(); }
       if (p.id === 'street-lamp' || p.id === 'lighthouse' || p.id === 'traffic-light') {
         const [sx, sy] = w2s(p.x + o.ox, p.y + o.oy - p.h * (p.id === 'lighthouse' ? .38 : .36));
         glow(sx, sy, (p.id === 'lighthouse' ? 150 : 90) * z, p.id === 'traffic-light' ? '240,57,127' : '255,200,90', .7);
@@ -561,7 +629,7 @@ addEventListener('keydown', e => {
     case 'ArrowLeft': cam.x -= step; break; case 'ArrowRight': cam.x += step; break;
     case 'ArrowUp': cam.y -= step; break; case 'ArrowDown': cam.y += step; break;
     case '+': case '=': setZoom(cam.tz * 1.25, W / 2, H / 2); break; case '-': setZoom(cam.tz / 1.25, W / 2, H / 2); break;
-    case '1': setTod(0); break; case '2': setTod(1); break; case '3': setTod(2); break;
+    case '1': setClock(6.6); break; case '2': setClock(12); break; case '3': setClock(18.6); break; case '4': setClock(22.5); break; case 't': case 'T': toggleAuto(); break;
     case ' ': e.preventDefault(); toggleMotion(); break;
     case 'b': case 'B': toggleBuild(); break;
     case 'Escape': brush = null; erase = false; syncBuildUI(); hideCard(); break;
@@ -571,18 +639,13 @@ addEventListener('keydown', e => {
 addEventListener('resize', () => { resize(); });
 
 /* ---------- UI ---------- */
-function setTod(n) { todTarget = n; document.querySelectorAll('#tod button').forEach(b => b.classList.toggle('on', +b.dataset.tod === n)); }
+function toggleAuto() { auto = !auto; clockTween = null; $('#btnAuto').classList.toggle('on', auto); }
 function toggleMotion() { motionOn = !motionOn; $('#btnMotion').classList.toggle('on', motionOn); }
 function toggleBuild() { buildMode = !buildMode; document.body.classList.toggle('build', buildMode); $('#btnBuild').classList.toggle('on', buildMode); $('#btnBuild').textContent = buildMode ? 'Done' : 'Build'; hover = null; setTip(null); if (buildMode) hideCard(); }
 function syncBuildUI() { $('#btnErase').classList.toggle('on', erase); document.querySelectorAll('.it').forEach(b => b.classList.toggle('on', brush && b.dataset.id === brush.id && !erase)); }
 function initUI() {
-  const chips = $('#chips');
-  DISTRICTS.forEach((d, n) => {
-    const b = document.createElement('button'); b.className = 'chip'; b.style.setProperty('--c', d.c); b.innerHTML = `<i></i>${d.name}`;
-    b.onclick = () => { stopFly(); const v = dxy(d); flyTo(v.x, v.y, v.z, 2.6); document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); };
-    chips.appendChild(b);
-  });
-  document.querySelectorAll('#tod button').forEach(b => b.onclick = () => setTod(+b.dataset.tod));
+  document.querySelectorAll('#tod button').forEach(b => b.onclick = () => setClock(+b.dataset.h));
+  $('#btnAuto').onclick = toggleAuto;
   $('#btnMotion').onclick = toggleMotion;
   $('#btnBuild').onclick = toggleBuild;
   $('#btnRebuild').onclick = () => { stopFly(); hideCard(); pieces.forEach(p => p.landed = false); const f = fitView(); Object.assign(cam, { x: 0, y: 700, z: f.z * 1.35 }); cam.tz = cam.z; startIntro(); };

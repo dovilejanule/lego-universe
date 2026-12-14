@@ -41,3 +41,8 @@ data/catalog.json                 all 272 pieces for the build palette
 img/                              web-sized PNGs (2x display size, ~30 MB)
 tools/prep.py                     regenerates data + img from the full asset library
 ```
+
+## Living world
+- **24-hour cycle** – dawn → morning → day → dusk → night runs automatically (≈2.5 min per day). Dawn/Day/Dusk/Night buttons (keys 1–4) jump the clock; **Auto** (T) resumes it. Windows, lamps and headlights glow as it gets dark.
+- **Traffic** – vehicles follow a road graph: they keep to a lane, turn at junctions, U-turn at dead ends and queue behind each other. Nothing fades or vanishes.
+- **Ocean islands** – seven designed islands (Lighthouse Rock, Palm Atoll, Volcano Isle, Windmill Farm, Harbour Works, Fun Fair Island, Garden Terrace) around the dense core island.

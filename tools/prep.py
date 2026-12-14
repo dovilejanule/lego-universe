@@ -20,6 +20,81 @@ def mk(id_, i, j, dx=0, dy=0):
 def cell_plate(p): a, b = p['cx'] / DX, p['cy'] / DY; return round((a + b) / 2), round((b - a) / 2)
 def cell_obj(p): a, b = p['cx'] / DX, (p['cy'] + p['h'] / 2 - 14) / DY; return round((a + b) / 2), round((b - a) / 2)
 
+
+ZONES = []
+def make_islands(ps):
+    rnd = random.Random(23)
+    out = []; taken = set()
+    def mkp(id_, i, j, dx=0, dy=0): out.append(mk(id_, i, j, dx, dy))
+    def island(name, ci, cj, r, ring=None, wob=.2, terrain=None):
+        ph = rnd.random() * 6.28; cells = {}
+        for i in range(ci - r - 2, ci + r + 3):
+            for j in range(cj - r - 2, cj + r + 3):
+                di, dj = i - ci, j - cj; d = math.hypot(di, dj); a = math.atan2(dj, di)
+                re = r * (1 + wob * math.sin(3 * a + ph) * .8 + wob * .5 * math.sin(5 * a + ph * 2))
+                if ring and d < ring: continue
+                if d <= re:
+                    t = d / re
+                    p = 'plate-boardwalk' if (t > .93 and rnd.random() < .5) else 'plate-sand' if t > .78 else (terrain(t, di, dj) if terrain else 'plate-grass')
+                    cells[(i, j)] = p
+        for (i, j), p in cells.items(): mkp(p, i, j); taken.add((i, j))
+        ZONES.append(dict(name=name, i=ci, j=cj, r=r + 3))
+        return cells
+    def put(ids, cells, n, kinds=('plate-grass', 'plate-garden', 'plate-park'), minc=0, maxc=99, jit=True, spacing=1, cx=None, cy=None):
+        spots = [(i, j) for (i, j), p in cells.items() if p in kinds and (i, j) not in taken_objs and minc <= math.hypot(i - cx, j - cy) <= maxc]
+        rnd.shuffle(spots); k = 0
+        for (i, j) in spots:
+            if k >= n: break
+            if any((i + a, j + b) in taken_objs for a in range(-spacing + 1, spacing) for b in range(-spacing + 1, spacing)): continue
+            taken_objs.add((i, j)); k += 1
+            mkp(rnd.choice(ids) if isinstance(ids, list) else ids, i, j, rnd.randint(-18, 18) if jit else 0, rnd.randint(-6, 6) if jit else 0)
+    taken_objs = set()
+    def water_boats(ci, cj, r, ids, n):
+        k = 0; tries = 0
+        while k < n and tries < 200:
+            tries += 1; a = rnd.random() * 6.28; d = r + 2 + rnd.random() * 3; i, j = round(ci + d * math.cos(a)), round(cj + d * math.sin(a))
+            if (i, j) in taken or (i, j) in taken_objs: continue
+            taken_objs.add((i, j)); mkp(rnd.choice(ids), i, j); k += 1
+    # 1 Lighthouse Rock
+    ci, cj = 66, 4; c = island('Lighthouse Rock', ci, cj, 6, wob=.3)
+    mkp('lighthouse', ci, cj); taken_objs.add((ci, cj))
+    put(['rock-cluster'], c, 9, kinds=('plate-sand', 'plate-boardwalk', 'plate-grass'), minc=3, cx=ci, cy=cj, jit=False)
+    put(['tree-palm', 'tree-palm', 'beach-umbrella'], c, 5, kinds=('plate-sand',), cx=ci, cy=cj); put(['bush-round', 'tree-green', 'flowerbed'], c, 6, cx=ci, cy=cj)
+    water_boats(ci, cj, 6, ['sailboat-hot', 'sailboat-amber'], 4)
+    # 2 Palm Atoll
+    ci, cj = 14, 70; c = island('Palm Atoll', ci, cj, 9, ring=3.5, wob=.15)
+    put(['tree-palm'], c, 22, kinds=('plate-sand', 'plate-grass'), cx=ci, cy=cj); put(['beach-umbrella'], c, 8, kinds=('plate-sand',), cx=ci, cy=cj)
+    put(['lifeguard-hut', 'kiosk', 'market-stall', 'cafe-umbrella', 'cafe-umbrella', 'bench'], c, 8, kinds=('plate-sand', 'plate-boardwalk', 'plate-grass'), cx=ci, cy=cj, spacing=2)
+    water_boats(ci, cj, 4, ['sailboat-amber', 'sailboat-hot'], 3); water_boats(ci, cj, 9, ['sailboat-amber', 'sailboat-hot', 'ferry-boat'], 3)
+    # 3 Volcano Isle
+    ci, cj = -46, 14; c = island('Volcano Isle', ci, cj, 8, wob=.25, terrain=lambda t, di, dj: 'plate-grass' if t < .6 else 'plate-garden')
+    mkp('volcano', ci, cj); taken_objs.add((ci, cj)); mkp('mountain-peaks', ci - 3, cj + 2); taken_objs.add((ci - 3, cj + 2))
+    put(['rock-cluster'], c, 8, kinds=('plate-grass', 'plate-garden', 'plate-sand'), minc=3, cx=ci, cy=cj, jit=False)
+    put(['house-azure', 'house-sunset', 'house-magenta'], c, 7, kinds=('plate-grass', 'plate-garden', 'plate-sand'), minc=5, cx=ci, cy=cj, spacing=2)
+    put(['tree-palm', 'tree-green', 'tree-tall', 'bush-round'], c, 12, cx=ci, cy=cj, kinds=('plate-grass', 'plate-garden', 'plate-sand'))
+    water_boats(ci, cj, 8, ['sailboat-hot'], 2)
+    # 4 Windmill Farm
+    ci, cj = 8, -48; c = island('Windmill Farm', ci, cj, 9, wob=.18, terrain=lambda t, di, dj: 'plate-garden' if (di + dj) % 3 == 0 else 'plate-park' if (di - dj) % 5 == 0 else 'plate-grass')
+    put(['windmill', 'windmill', 'windmill-voxel'], c, 3, cx=ci, cy=cj, minc=2, spacing=3); put(['wind-turbine'], c, 6, cx=ci, cy=cj, minc=4, spacing=2)
+    put(['house-azure', 'house-sunset', 'house-magenta'], c, 6, cx=ci, cy=cj, spacing=2); put(['water-tower', 'market-stall', 'kiosk'], c, 3, cx=ci, cy=cj, spacing=2)
+    put(['tree-green', 'tree-blossom', 'tree-amber', 'flowerbed', 'bush-hedge'], c, 22, cx=ci, cy=cj); water_boats(ci, cj, 9, ['sailboat-amber'], 2)
+    # 5 Harbour Works
+    ci, cj = 62, 56; c = island('Harbour Works', ci, cj, 9, wob=.12, terrain=lambda t, di, dj: 'plate-plaza')
+    put(['container-stack'], c, 8, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=2, jit=False); put(['tower-crane', 'tower-crane'], c, 2, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=3, jit=False)
+    put(['solar-array', 'bld-sawtooth-azure', 'bld-slab-sunset', 'bld-cantilever-azure'], c, 6, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=3); put(['helipad'], c, 1, kinds=('plate-plaza',), cx=ci, cy=cj, spacing=3, jit=False)
+    put(['street-lamp', 'bench', 'trash-bin'], c, 8, kinds=('plate-plaza',), cx=ci, cy=cj)
+    mkp('pier-dock', ci + 6, cj + 5); mkp('ferry-boat', ci + 8, cj + 8); water_boats(ci, cj, 9, ['sailboat-hot', 'sailboat-amber'], 3)
+    # 6 Fun Fair Island
+    ci, cj = -40, -42; c = island('Fun Fair Island', ci, cj, 8, wob=.15, terrain=lambda t, di, dj: 'plate-plaza' if t < .55 else 'plate-park')
+    mkp('ferris-wheel', ci, cj); taken_objs.add((ci, cj)); mkp('carousel', ci + 3, cj - 2); taken_objs.add((ci + 3, cj - 2))
+    put(['giant-brick-stack', 'wave-sculpture', 'globe', 'fountain'], c, 4, kinds=('plate-plaza', 'plate-park'), cx=ci, cy=cj, minc=3, spacing=2)
+    put(['flag-pole', 'street-lamp', 'bench', 'tree-hot', 'tree-blossom', 'market-stall', 'kiosk'], c, 16, kinds=('plate-plaza', 'plate-park'), cx=ci, cy=cj)
+    # 7 Garden Terrace (tall towers + greenhouse)
+    ci, cj = 44, -40; c = island('Garden Terrace', ci, cj, 7, wob=.2, terrain=lambda t, di, dj: 'plate-plaza' if t < .5 else 'plate-garden')
+    put(['bld-greenhouse-azure', 'bld-greenhouse-magenta', 'bld-greenhouse-sunset', 'bld-round-azure', 'bld-pagoda-magenta'], c, 5, kinds=('plate-plaza', 'plate-garden'), cx=ci, cy=cj, spacing=3)
+    put(['tree-tall', 'tree-green', 'tree-blossom', 'flowerbed', 'bush-hedge'], c, 14, kinds=('plate-garden', 'plate-plaza'), cx=ci, cy=cj)
+    return out
+
 # ---------- grow the island: ring road + four arms to roundabouts + suburbs + beach (lagoon stays in the SE) ----------
 def expand(ps):
     rnd = random.Random(11)
@@ -42,7 +117,7 @@ def expand(ps):
             m, s = mm(i, j), (i - C) + (j - C)
             if m <= 12:
                 if s >= 9: continue                               # SE harbour lagoon: left as water
-                P(i, j, 'plate-sand' if s >= 7 else rnd.choice(['plate-grass'] * 3 + ['plate-garden', 'plate-park']))
+                P(i, j, 'plate-sand' if s >= 7 else ('plate-plaza' if rnd.random() < .78 else rnd.choice(['plate-park', 'plate-garden'])))
             elif m == 13: P(i, j, 'plate-road-straight-x' if j in (C - 13, C + 13) else 'plate-road-straight-y')
             elif m <= 15: P(i, j, rnd.choice(['plate-grass'] * 4 + ['plate-garden', 'plate-park']))
             elif m == 16: P(i, j, 'plate-sand')
@@ -72,10 +147,16 @@ def expand(ps):
                 if r < .3: O(rnd.choice(['bush-round', 'bush-hedge', 'flowerbed']), i, j)
             elif m == 14 and r < .55: O(rnd.choice(['house-azure', 'house-sunset', 'house-magenta']), i, j)
             elif r < .6: O(rnd.choice(['tree-green', 'tree-green', 'tree-blossom', 'tree-amber', 'tree-hot', 'tree-tall', 'bush-round']), i, j, rnd.randint(-22, 22), rnd.randint(-6, 6))
-        elif id_ in ('plate-grass', 'plate-garden', 'plate-park') and m <= 12 and not arms(i, j):
-            r = rnd.random()
-            if r < .5: O(rnd.choice(['tree-green', 'tree-blossom', 'tree-amber', 'tree-hot', 'tree-tall', 'bush-round', 'plant-bushy']), i, j, rnd.randint(-22, 22), rnd.randint(-6, 6))
-            elif r < .6: O(rnd.choice(['house-azure', 'house-sunset', 'house-magenta']), i, j)
+        elif m <= 12 and not arms(i, j) and id_ != 'plate-sand':
+            di, dj = i - C, j - C
+            fam = rnd.choice(['azure', 'magenta', 'sunset'])
+            if (i + j) % 2 == 0 and id_ == 'plate-plaza' and (i % 2 == 0):
+                if di + dj < -6: O('bld-' + rnd.choice(['twin', 'stepped', 'slab', 'hq', 'round', 'pagoda', 'twin', 'stepped']) + '-' + fam, i, j)     # midtown towers (north)
+                elif di - dj > 6: O('bld-' + rnd.choice(['campus', 'greenhouse', 'sawtooth', 'cantilever', 'hq']) + '-' + fam, i, j)                    # tech park (east)
+                else: O(rnd.choice(['house-azure', 'house-sunset', 'house-magenta', 'store-front', 'bld-sawtooth-' + fam]), i, j)                      # old town (west)
+            elif id_ != 'plate-plaza':
+                O(rnd.choice(['tree-green', 'tree-blossom', 'tree-amber', 'tree-hot', 'tree-tall', 'bush-round', 'plant-bushy', 'fountain']), i, j, rnd.randint(-22, 22), rnd.randint(-6, 6))
+            elif rnd.random() < .22: O(rnd.choice(['street-lamp', 'bench', 'tree-hot', 'tree-blossom', 'market-stall', 'kiosk']), i, j)
         elif id_ == 'plate-sand':
             r = rnd.random()
             if r < .16: O('tree-palm', i, j, rnd.randint(-18, 18))
@@ -87,6 +168,7 @@ def expand(ps):
     # traffic on the ring road (R drives along +i on the horizontal sides, L along +j on the vertical sides)
     for id_, i, j in [('car-blue-R', 2, C - 13), ('bus-R', 17, C - 13), ('car-amber-R', 5, C + 13), ('van-R', 18, C + 13), ('car-cream-L', C - 13, 4), ('van-L', C - 13, 19), ('car-hot-L', C + 13, 4), ('bus-L', C + 13, 18), ('food-truck-R', 9, C - 13), ('car-hot-R', 22, C + 13), ('car-cream-R', 10, C + 13)]:
         placed.discard((i, j)); placed.add((i, j)); new.append(mk(id_, i, j))
+    new += make_islands(ps)
     return ps + new
 
 pieces = []
@@ -107,6 +189,12 @@ for name, (src, w) in need.items():
     subprocess.run(['sips', '--resampleWidth', str(int(round(w * 2))), src, '--out', dst], check=True, capture_output=True)
 xs=[p['x']-p['w']/2 for p in pieces]+[p['x']+p['w']/2 for p in pieces]; ys=[p['y']-p['h']/2 for p in pieces]+[p['y']+p['h']/2 for p in pieces]
 box=[min(xs),max(xs),min(ys),max(ys)]
-json.dump(dict(pieces=pieces, box=box), open(OUT + '/data/world.json', 'w'), separators=(',', ':'))
+def in_zone(p):
+    a, b = p['x'] / DX, (p['y'] + p['h'] / 2 - 14) / DY; i, j = (a + b) / 2, (b - a) / 2
+    return any(math.hypot(i - z['i'], j - z['j']) < z['r'] for z in ZONES)
+cp_ = [q for q in pieces if not in_zone(q)]
+cx_ = [q['x'] - q['w'] / 2 for q in cp_] + [q['x'] + q['w'] / 2 for q in cp_]; cy_ = [q['y'] - q['h'] / 2 for q in cp_] + [q['y'] + q['h'] / 2 for q in cp_]
+core = [min(cx_), max(cx_), min(cy_), max(cy_)]
+json.dump(dict(pieces=pieces, box=box, core=core, zones=ZONES), open(OUT + '/data/world.json', 'w'), separators=(',', ':'))
 json.dump(items, open(OUT + '/data/catalog.json', 'w'), separators=(',', ':'))
 print(len(pieces), 'pieces,', len(items), 'catalog,', len(need), 'images')
