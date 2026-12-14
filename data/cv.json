@@ -349,6 +349,43 @@
     "Navigation, dashboard, inbox and personalization."
    ]
   },
+  "sl_hq": {
+   "kick": "Strategic design leadership",
+   "title": "Setting direction, not just designing",
+   "years": "Remote",
+   "lines": [
+    "Three examples of leading design direction beyond a single team: aligning stakeholders, scoping the work well, and orchestrating how it ships."
+   ]
+  },
+  "sl_ai": {
+   "kick": "Example",
+   "title": "Visual direction for Remote AI",
+   "years": "Remote",
+   "lines": [
+    "Lead visual design cohesion and language, and influence the design direction for the Remote AI strategy.",
+    "Worked with my team and key stakeholders to align on the design principles for the overarching visual direction, and on positioning: how to design for AI with those principles in mind."
+   ]
+  },
+  "sl_auto": {
+   "kick": "Example",
+   "title": "Automations: a canvas for power users",
+   "years": "Remote",
+   "lines": [
+    "Led the project to give power users a better way to automate the platform: logical expressions set up on an interactive canvas.",
+    "Aligned the direction with stakeholders and made sure the work was scoped in the right way.",
+    "Worked with my designers on the details of the visual approach. The canvas was celebrated as a very innovative part of the platform."
+   ]
+  },
+  "sl_loa": {
+   "kick": "Example",
+   "title": "Leave of absence in payroll",
+   "years": "Remote",
+   "lines": [
+    "Led the design direction and strategy for how leave of absence in payroll can be instrumented and automated, replacing a very manual process.",
+    "The experience had to be emotionally intelligent: acknowledging the difficult situations people go through, giving guidance on what the law provides and what the company offers, and guiding them through the steps.",
+    "Aligned the investment behind this direction and orchestrated the releases for the greatest impact."
+   ]
+  },
   "sk_lead": {
    "kick": "Skill",
    "title": "Design influence",
@@ -478,6 +515,14 @@
    0.5,
    "Remote · 2025",
    "Remote: seven business areas, the design systems team, and the AI vision."
+  ],
+  [
+   "sl_hq",
+   28,
+   44,
+   0.55,
+   "Strategic leadership",
+   "Where direction is set: three examples of aligning people, scoping the work and orchestrating the release."
   ],
   [
    "sk_lead",

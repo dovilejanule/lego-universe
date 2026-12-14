@@ -76,7 +76,7 @@ function kindOf(p) {
 /* ---------- loader: a skyline of chapters grows along a hairline timeline as the world loads ---------- */
 const LD = (() => {
   const cv = $('#lc'), c = cv.getContext('2d'), ld = $('#loader');
-  const CH = CVMODE ? [['Lithuania', ''], ['The move', ''], ['Denmark', '2013'], ['AW Media', '2013'], ['Zendesk', '2015'], ['Workforce', '2023'], ['Remote', '2025'], ['Skills', 'now']]
+  const CH = CVMODE ? [['Lithuania', ''], ['The move', ''], ['Denmark', '2013'], ['AW Media', '2013'], ['Zendesk', '2015'], ['Workforce', '2023'], ['Remote', '2025'], ['Leadership', ''], ['Skills', 'now']]
                     : [['Plan', ''], ['Roads', ''], ['Homes', ''], ['Shops', ''], ['Parks', ''], ['Lights', ''], ['Sky', ''], ['Life', '']];
   const COL = ['#f0397f', '#ffc23a', '#2b9fe3', '#2fb27a'], HEIGHTS = [4, 3, 6, 7, 11, 10, 13, 9];
   const shade = (hx, k) => { const n = parseInt(hx.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=61' : 'data/world.json?v=61').then(r => r.json()), fetch('data/catalog.json?v=61').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=61').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=63' : 'data/world.json?v=63').then(r => r.json()), fetch('data/catalog.json?v=63').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=63').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -924,8 +924,16 @@ function startTour() {
 }
 function buildTimeline() {
   const tl = $('#tl'); tl.innerHTML = '';
-  cv.tour.forEach((s, n) => { const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.innerHTML = `<i></i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`; b.onclick = e => { if (tour) stopTour(); goStop(n, e.shiftKey || e.altKey); }; tl.appendChild(b); });
-  if (CVMODE) { const z = document.createElement('button'); z.className = 'inst'; z.dataset.tip = 'Instant travel'; z.setAttribute('aria-label', 'Instant travel');z.innerHTML = ''; z.onclick = () => { instant = !instant; z.classList.toggle('on2', instant); }; tl.appendChild(z); }
+  const SEG = k => String(k).startsWith('sl_') ? 'Strategic leadership' : String(k).startsWith('sk_') ? 'Skills' : 'Career timeline';
+  let grp = null, row = null, cur = '';
+  cv.tour.forEach((s, n) => {
+    const seg = SEG(s[0]);
+    if (seg !== cur) { cur = seg; grp = document.createElement('div'); grp.className = 'grp g' + tl.querySelectorAll('.grp').length; grp.innerHTML = `<span class="lab">${seg}</span><div class="row"></div>`; row = grp.lastChild; tl.appendChild(grp); }
+    const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.innerHTML = `<i></i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`;
+    b.onclick = e => { if (tour) stopTour(); goStop(n, e.shiftKey || e.altKey); }; row.appendChild(b);
+  });
+  tl.querySelectorAll('.grp').forEach(g => g.classList.toggle('solo', g.querySelectorAll('button').length === 1));
+  if (CVMODE) { const z = document.createElement('button'); z.className = 'inst'; z.dataset.tip = 'Instant travel'; z.setAttribute('aria-label', 'Instant travel'); z.onclick = () => { instant = !instant; z.classList.toggle('on2', instant); }; tl.appendChild(z); }
 }
 function stopTour() { if ($('#cap')) $('#cap').classList.remove('on'); if (!tour) return; clearTimeout(tour.timer); tour = null; $('#btnTour').classList.remove('on'); $('#btnTour').textContent = 'Tour'; }
 

@@ -7,7 +7,7 @@ W, H = 104, 76
 NODES = {'lt': (16, 16, 0), 'dk': (54, 26, 0), 'zd': (84, 28, 3), 'aw': (44, 48, 0), 'rm': (74, 60, 0), 'sk': (16, 58, 2)}
 PEAKS = [(90, 16, 6.5, 4.2), (96, 26, 5, 3.6), (84, 8, 4.5, 3.6), (93, 40, 5, 4), (72, 8, 3.5, 3.4), (10, 66, 5.5, 4.2), (4, 8, 4, 3.6), (26, 38, 3.4, 3.4), (62, 3, 3.5, 3.4), (94, 62, 4.5, 4), (30, 68, 3, 3), (70, 70, 3, 3.5)]
 CANAL_J = 16
-PADS = [(12, 12, 8), (50, 11, 8), (44, 48, 8), (84, 28, 8), (70, 40, 8), (74, 56, 9), (14, 58, 8)]
+PADS = [(28, 44, 8), (12, 12, 8), (50, 11, 8), (44, 48, 8), (84, 28, 8), (70, 40, 8), (74, 56, 9), (14, 58, 8)]
 
 TOUR = [
  ('lt_degree', 10, 11, .55, 'Lithuania', 'It starts on a Baltic coast: a marketing degree, and a self-taught web designer.'),
@@ -17,6 +17,7 @@ TOUR = [
  ('zd_pd', 84, 30, .55, 'Zendesk · 2015', 'Zendesk, knowledge management: three steps as an individual contributor, then the move into management.'),
  ('zd_wfm_mgr', 70, 42, .55, 'Workforce mgmt · 2023', 'A team of five across Berlin, Lisbon and Kraków, then Klaus joined: a manager managing a manager.'),
  ('rm_hq', 74, 56, .5, 'Remote · 2025', 'Remote: seven business areas, the design systems team, and the AI vision.'),
+ ('sl_hq', 28, 44, .55, 'Strategic leadership', 'Where direction is set: three examples of aligning people, scoping the work and orchestrating the release.'),
  ('sk_lead', 14, 58, .55, 'Skills', 'What I carry forward, and a lighthouse for the road ahead.'),
 ]
 
@@ -95,7 +96,7 @@ def build(mk, DX, DY, LIFT, CARDS):
     nc = {k: (v[0], v[1]) for k, v in NODES.items()}
     for a, b in [('lt', 'dk'), ('dk', 'zd'), ('zd', 'rm'), ('rm', 'aw'), ('aw', 'dk'), ('rm', 'sk'), ('sk', 'lt'), ('aw', 'lt'), ('aw', 'sk'), ('zd', 'aw'), ('dk', 'rm')]:
         road.update(astar(nc[a], nc[b]))
-    DEST = [(12, 12), (23, 21), (38, 14), (50, 12), (59, 21), (44, 48), (84, 28), (70, 41), (74, 57), (14, 58), (30, 30), (60, 40), (28, 52)]
+    DEST = [(12, 12), (23, 21), (38, 14), (50, 12), (59, 21), (44, 48), (84, 28), (70, 41), (74, 57), (14, 58), (30, 30), (60, 40), (28, 44)]
     for d in DEST:                                              # every road leads somewhere: connect each destination to the network
         d = min(((c, math.hypot(c[0] - d[0], c[1] - d[1])) for c in land if c not in water and c not in lake), key=lambda x: x[1])[0]
         near = min(road, key=lambda c: math.hypot(c[0] - d[0], c[1] - d[1])) if road else None
@@ -388,6 +389,9 @@ def build(mk, DX, DY, LIFT, CARDS):
     path((14, 14), (23, 21), 'plate-vilnius-cobble', 2)
     for q in range(15, 23, 2): pt('street-lamp', q + 2, q)
 
+    if os.environ.get('PROBE'):
+        for c in [(30,44),(32,50),(30,52),(28,48),(34,46),(58,56),(60,50),(32,40)]:
+            print('PROBE', c, c in land, level.get(c), c in road, c in lake, region(*c))
     # ---------- STAGES FOR THE OTHER KEY PLACES: clear space, a plaza, the city's/company's own monuments, a path to the road ----------
     def stage(ci_, cj_, r_, plate, items, link=None):
         clear_area(ci_ - r_, cj_ - r_, ci_ + r_, cj_ + r_)
@@ -400,6 +404,7 @@ def build(mk, DX, DY, LIFT, CARDS):
     stage(84, 28, 10, 'plate-plaza', [('zd-tower-ring', -6, -5), ('zd-hex-hub', 6, -5), ('zd-pavilion', -7, 4), ('ob-book-tower', 7, 4), ('zd-tower-green', 0, -8), ('ob-heart', 0, 7), ('street-lamp', -3, 3), ('street-lamp', 3, 3)], (78, 34))
     stage(70, 41, 9, 'plate-plaza', [('flag-germany', -4, 4), ('flag-portugal', 0, 5), ('flag-poland', 4, 4), ('ob-chess', 6, -3), ('ob-sundial', -6, -3), ('street-lamp', -2, -2), ('street-lamp', 2, -2)], (66, 46))
     stage(74, 57, 10, 'plate-plaza', [('rm-tower-rings', -6, -5), ('rm-clock-tower', 6, -5), ('rm-globe-big', 0, -7), ('ob-stage', 0, 7), ('rm-flags', -7, 3), ('rm-flags', 7, 3), ('ob-sundial', 6, 5), ('street-lamp', -3, 2), ('street-lamp', 3, 2)], (80, 62))
+    stage(28, 44, 8, 'plate-plaza', [('sl-north-star', 0, 0, {'k': 'sl_hq', 't': 'Strategic design leadership'}), ('sl-ai-principles', -4, -3, {'k': 'sl_ai', 'lbl': 'Remote AI direction'}), ('sl-automation-canvas', 4, -3, {'k': 'sl_auto', 'lbl': 'Automations canvas'}), ('sl-leave-care', 0, 5, {'k': 'sl_loa', 'lbl': 'Leave of absence'}), ('street-lamp', -6, 2), ('street-lamp', 6, 2), ('tree-blossom', -6, 6), ('tree-blossom', 6, 6)], None)
     stage(14, 58, 9, 'plate-plaza', [('sk-lighthouse', -6, 5), ('sk-observatory', 6, -5), ('sk-library', -6, -5), ('ob-dome-garden', 6, 5)], None)
 
     pt('logo-zendesk', 84, 33, 6, t='Zendesk'); pt('logo-zendesk', 80, 24, 6); pt('logo-remote', 74, 52, 6, t='Remote'); pt('logo-remote', 79, 60, 6)

@@ -325,7 +325,7 @@ a.pill{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 
 /* instant-travel toggle: quiet icon button, same language as the top controls */
 #tl button.inst{all:unset;box-sizing:border-box;flex:none;width:34px;height:34px;margin:0 2px 0 10px;border-radius:50%;cursor:pointer;display:grid!important;place-items:center;position:relative;background:rgba(27,42,74,.07);box-shadow:inset 0 0 0 1px rgba(27,42,74,.12);opacity:1!important;transition:background .2s,box-shadow .2s}
-#tl button.inst::before{content:"";width:16px;height:16px;background:#1b2a4a;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L4 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat}
+#tl button.inst::before{content:"";width:16px;height:16px;background:#1b2a4a;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 2L4.5 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 2L4.5 14h7l-1 8 9-12h-7z'/%3E%3C/svg%3E") center/contain no-repeat}
 #tl button.inst:hover{background:rgba(27,42,74,.14)}
 #tl button.inst.on2{background:#1b2a4a;box-shadow:none}
 #tl button.inst.on2::before{background:#ffc23a}
@@ -410,3 +410,33 @@ a.pill{text-decoration:none;color:inherit;display:inline-flex;align-items:center
 #brand p{color:#fff!important;font-size:11px!important;font-weight:700!important;letter-spacing:.12em!important}
 #brand p b{opacity:1!important;background:#ffc23a!important;color:#0d1424!important;padding:2px 7px!important;border-radius:5px!important;font-weight:800!important}
 #brand h2{color:#fff!important;font-size:18px!important;font-weight:600!important}
+
+#tl button.inst::before{margin:0!important;position:static!important;transform:none!important;justify-self:center;align-self:center}
+
+/* timeline segments */
+#tl{align-items:stretch!important;gap:0!important;padding:8px 12px 7px!important}
+#tl .grp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:0 12px}
+#tl .grp + .grp{border-left:1px solid rgba(27,42,74,.12)}
+#tl .grp .lab{font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(27,42,74,.45);white-space:nowrap}
+#tl .grp .row{display:flex;gap:2px;align-items:center}
+#tl button.inst{align-self:center;margin-left:4px!important}
+
+/* three separate pills: timeline | strategic leadership | skills */
+#tl{background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:0!important;gap:10px!important;align-items:flex-end!important;border-radius:0!important}
+#tl .grp{padding:8px 16px 7px!important;border-radius:22px;background:rgba(252,250,245,.94);box-shadow:0 0 0 1px rgba(27,42,74,.08),0 10px 28px rgba(27,42,74,.16);border-left:0!important;gap:5px!important}
+#tl .grp .lab{font-size:9.5px!important;font-weight:800!important;letter-spacing:.14em!important;color:#1b2a4a!important;opacity:.55}
+#tl .grp.g1 .lab{color:#d4246a!important;opacity:.9}
+#tl .grp.g2 .lab{color:#1f9d78!important;opacity:.95}
+#tl .grp.solo button{flex-direction:row!important;gap:8px!important;opacity:1!important;padding:2px 4px!important}
+#tl .grp.solo button span{display:inline!important;max-width:none!important;opacity:1!important;font-size:12px;font-weight:700;white-space:nowrap}
+#tl .grp.solo button span small{display:none}
+#tl .grp.solo button.on{background:rgba(27,42,74,.06);border-radius:999px;padding:2px 10px 2px 6px!important}
+#tl button.inst{align-self:center!important;margin:0 0 6px 0!important;background:rgba(252,250,245,.94)!important;box-shadow:0 0 0 1px rgba(27,42,74,.08),0 8px 22px rgba(27,42,74,.14)!important;width:36px!important;height:36px!important}
+/* brand mark: four clean rising bars, no stud caps */
+#brand .logo i::before{display:none!important;content:none!important}
+#brand .logo{gap:4px!important;height:26px!important;padding-right:2px}
+#brand .logo i{width:4px!important;border-radius:2px!important}
+#brand .logo i:nth-child(1){height:10px!important}
+#brand .logo i:nth-child(2){height:15px!important}
+#brand .logo i:nth-child(3){height:20px!important}
+#brand .logo i:nth-child(4){height:26px!important}
