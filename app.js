@@ -58,7 +58,7 @@ function kindOf(p) {
   const head = id.split('-')[0];
   if (MOVERS[head] && /-[LR]$/.test(id)) return 'mover';
   if (head === 'fig') return 'fig';
-  if (/^(sailboat|ferry-boat)/.test(id)) return 'boat';
+  if (/^(sailboat|ferry-boat|palm-island)/.test(id)) return 'boat';
   if (/^(tree|bush|plant|flowerbed|palm)/.test(id)) return 'sway';
   if (/^cloud-/.test(id)) return 'cloud';
   if (/^(hot-air-balloon|sky-whale|floating-island|planet-ring|comet|rocket|idea-lightbulb|exploding-ideas|rainbow-arch|robot-buddy|design-owl|brick-cat|portal-gate|icon-|member-card|coin-stack)/.test(id)) return 'float';
@@ -66,6 +66,57 @@ function kindOf(p) {
   if (/^(lighthouse|carousel|street-lamp|traffic-light)/.test(id)) return 'pulse';
   return null;
 }
+
+/* ---------- loader: a brick tower assembles itself while the world's pieces arrive ---------- */
+const LD = (() => {
+  const cv = $('#lc'), c = cv.getContext('2d'); c.scale(2, 2);
+  const U = 36, V = 18, HZ = 24, OX = 190, OY = 104;                     // iso scale (css px of the 380x280 canvas)
+  const PAL = ['#f0397f', '#ffc23a', '#2b9fe3', '#1b2a4a', '#f7f1e3'];
+  const shade = (hx, k) => { const n = parseInt(hx.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`; };
+  const P = (x, y, z) => [OX + (x - y) * U, OY + (x + y) * V - z * HZ];
+  const poly = (pts, fill) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); c.fillStyle = fill; c.fill(); };
+  function box(x, y, z, w, d, h, col, dz = 0, studs = true) {
+    const q = (a, b, e) => { const [px, py] = P(a, b, e); return [px, py - dz]; };
+    poly([q(x, y + d, z), q(x + w, y + d, z), q(x + w, y + d, z + h), q(x, y + d, z + h)], shade(col, -.12));       // left face
+    poly([q(x + w, y, z), q(x + w, y + d, z), q(x + w, y + d, z + h), q(x + w, y, z + h)], shade(col, -.30));       // right face
+    poly([q(x, y, z + h), q(x + w, y, z + h), q(x + w, y + d, z + h), q(x, y + d, z + h)], shade(col, .10));        // top
+    if (studs) for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) {
+      const [sx, sy] = q(x + i + .5, y + j + .5, z + h); c.fillStyle = shade(col, -.30); c.beginPath(); c.ellipse(sx, sy + 3, 9, 5.2, 0, 0, 6.283); c.fill();
+      c.fillStyle = shade(col, .16); c.beginPath(); c.ellipse(sx, sy, 9, 5.2, 0, 0, 6.283); c.fill();
+      c.fillStyle = shade(col, .38); c.beginPath(); c.ellipse(sx - 2, sy - 1, 4, 2, 0, 0, 6.283); c.fill();
+    }
+  }
+  // 3 layers of 2x1 bricks on a 4x4 footprint, alternating direction like a real wall
+  const bricks = []; let n = 0;
+  for (let L = 0; L < 3; L++) for (let r = 0; r < 4; r++) for (let h = 0; h < 2; h++) {
+    const hor = L % 2 === 0; bricks.push(hor ? { x: h * 2, y: r, w: 2, d: 1, z: L, col: PAL[n++ % 5] } : { x: r, y: h * 2, w: 1, d: 2, z: L, col: PAL[n++ % 5] });
+  }
+  let target = 0, placed = 0, lastPlace = 0, raf = 0, done = null, finishing = false;
+  const DROP = 520;
+  function draw(now) {
+    c.clearRect(0, 0, 380, 280);
+    const gp = P(2, 2, 0);   // baseplate (blue) with studs
+    box(-.5, -.5, -.4, 5, 5, .4, '#2b9fe3', 0, false);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const [sx, sy] = P(i, j, 0); c.fillStyle = 'rgba(255,255,255,.28)'; c.beginPath(); c.ellipse(sx, sy, 7, 4, 0, 0, 6.283); c.fill(); }
+    const vis = bricks.slice(0, placed).sort((a, b) => a.z - b.z || (a.x + a.y) - (b.x + b.y));
+    for (const b of vis) {
+      const k = clamp((now - b.t) / DROP, 0, 1); let dz = 0, al = 1;
+      if (k < 1) { const e = 1 - Math.pow(1 - k, 3); dz = (1 - e) * 220 + Math.sin(k * Math.PI) * -8; al = Math.min(1, k * 4); }
+      c.globalAlpha = al; box(b.x, b.y, b.z * 1, b.w, b.d, 1, b.col, dz); c.globalAlpha = 1;
+    }
+  }
+  function loop(now) {
+    if (placed < Math.min(bricks.length, target) && now - lastPlace > 75) { bricks[placed].t = now; placed++; lastPlace = now; }
+    draw(now);
+    if (finishing && placed >= bricks.length && now - lastPlace > DROP + 250) { cancelAnimationFrame(raf); done && done(); return; }
+    raf = requestAnimationFrame(loop);
+  }
+  raf = requestAnimationFrame(loop);
+  return {
+    progress(p, msg) { target = Math.ceil(p * bricks.length); $('#loadbar').style.width = (p * 100) + '%'; $('#loadpct').textContent = Math.round(p * 100) + '%'; if (msg) $('#loadmsg').textContent = msg; },
+    finish() { finishing = true; target = bricks.length; return new Promise(r => { done = r; }); },
+  };
+})();
 
 /* ---------- loading ---------- */
 async function boot() {
@@ -76,15 +127,17 @@ async function boot() {
   const list = [...need]; let done = 0;
   await Promise.all(list.map(n => new Promise(res => {
     const im = new Image(); im.decoding = 'async';
-    im.onload = im.onerror = () => { imgs[n] = im; done++; $('#loadbar').style.width = (done / list.length * 100) + '%'; if (done % 20 === 0) $('#loadmsg').textContent = `Placing brick ${done} of ${list.length}…`; res(); };
+    im.onload = im.onerror = () => { imgs[n] = im; done++; LD.progress(done / list.length * .96, done % 8 === 0 ? `Clicking brick ${done} of ${list.length} into place…` : null); res(); };
     im.src = 'img/' + n;
   })));
-  $('#loadmsg').textContent = 'Ready';
+  LD.progress(.99, 'Laying the baseplate…');
   loadState();
-  buildPieces(wj.pieces);
+  buildPieces(wj.pieces); planMotion(); makeSea();
   initUI();
   renderMini();
   Object.assign(cam, { x: 0, y: 700, z: fitView().z * 1.35 }); cam.tz = cam.z;
+  LD.progress(1, 'Welcome to the universe');
+  await LD.finish();
   document.body.classList.remove('loading');
   startIntro();
   requestAnimationFrame(frame);
@@ -98,7 +151,7 @@ function mkPiece(o) {
 function buildPieces(base) {
   pieces = [];
   const del = new Set(state.deleted);
-  base.forEach((o, n) => { const uid = 'b' + n; if (!del.has(uid)) pieces.push(mkPiece({ ...o, uid })); });
+  base.forEach((o, n) => { const uid = 'b' + n; if (o.id === 'plate-water') return; if (!del.has(uid)) pieces.push(mkPiece({ ...o, uid })); });   // the infinite sea replaces the island's own water plates
   state.added.forEach(o => { const uid = 'u' + (++uidN); const p = mkPiece({ ...o, uid, user: true }); p.rec = o; pieces.push(p); });
   sortPieces();
 }
@@ -140,7 +193,34 @@ function updateCam(dt) {
       const d = Math.pow(.003, dt); cam.vx *= d; cam.vy *= d;
     }
   }
-  cam.x = clamp(cam.x, box[0] - 600, box[1] + 600); cam.y = clamp(cam.y, box[2] - 600, box[3] + 600);
+}
+
+/* ---------- guardrails: vehicles stay on roads/rails, minifigs stay on walkable ground ---------- */
+const ROAD_IDS = new Set(['plate-road-straight-x', 'plate-road-straight-y', 'plate-crosswalk', 'plate-roundabout', 'plate-road-corner', 'plate-road-cross']);
+const WALK_IDS = new Set(['plate-plaza', 'plate-boardwalk', 'plate-sand', 'plate-grass', 'plate-garden', 'plate-park', 'plate-crosswalk']);
+const keyOf = (i, j) => i + ',' + j;
+const anchorCell = p => { const a = p.x / DX, b = (p.y + p.h / 2 - 14) / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
+const plateCell = p => { const a = p.x / DX, b = p.y / DY; return [Math.round((a + b) / 2), Math.round((b - a) / 2)]; };
+function planMotion() {
+  const roads = new Set(), rails = new Set(), walk = new Set(), blocked = new Set();
+  for (const p of pieces) {
+    if (p.layer === 0) { const k = keyOf(...plateCell(p)); if (ROAD_IDS.has(p.id)) roads.add(k); else if (p.id === 'plate-rail') rails.add(k); if (WALK_IDS.has(p.id)) walk.add(k); }
+    else if (p.layer === 1 && p.kind !== 'mover' && p.kind !== 'fig') blocked.add(keyOf(...anchorCell(p)));
+  }
+  for (const p of pieces) {
+    p.lane = null;
+    if (p.kind !== 'mover' && p.kind !== 'fig') continue;
+    const head = p.id.split('-')[0], R = p.id.endsWith('-R'), ax = R ? [1, 0] : [0, 1], [i, j] = anchorCell(p);
+    const ok = p.kind === 'fig' ? (a, b) => walk.has(keyOf(a, b)) && !blocked.has(keyOf(a, b))
+      : head === 'train' ? (a, b) => rails.has(keyOf(a, b)) && !blocked.has(keyOf(a, b))
+      : head === 'tram' ? (a, b) => (rails.has(keyOf(a, b)) || roads.has(keyOf(a, b))) && !blocked.has(keyOf(a, b))
+      : (a, b) => roads.has(keyOf(a, b)) && !blocked.has(keyOf(a, b));
+    const cap = p.kind === 'fig' ? 2 : 40, run = s => { let n = 0; while (n < cap && ok(i + s * (n + 1) * ax[0], j + s * (n + 1) * ax[1])) n++; return n; };
+    const standing = p.kind === 'fig' ? walk.has(keyOf(i, j)) : ok(i, j);
+    const back = standing ? run(-1) : 0, fwd = standing ? run(1) : 0;
+    const smin = -back - .35, smax = fwd + .35;
+    p.lane = (standing && smax - smin >= 2) ? { smin, smax, span: smax - smin, R } : { parked: true, R };
+  }
 }
 
 /* ---------- per-piece animation ---------- */
@@ -150,73 +230,138 @@ function animate(p, t) {
   const age = t - p.born;
   if (age < 0) return null;
   if (age < INTRO) {
-    const k = age / INTRO;
-    const e = p.layer === 0 ? easeOutBack(k) : easeOutBack(k);
+    const k = age / INTRO, e = easeOutBack(k);
     oy -= (1 - e) * (p.layer === 0 ? 420 : p.layer === 1 ? 560 : 300);
     al = Math.min(1, k * 2.6);
     if (p.layer > 0) sc = .6 + .4 * Math.min(1, e);
     if (!p.landed && k > .85) { p.landed = true; if (p.layer === 1 && cam.z > .3) puff(p.x, p.y + p.h / 2 - 14, 3); }
-  } else p.landed = true;
+  } else {
+    p.landed = true;
+    const k2 = (age - INTRO) / .35;                     // brick "click": a tiny squash as it seats
+    if (k2 < 1 && p.born > 0) { const s = Math.sin(k2 * Math.PI) * Math.exp(-k2 * 2); sc *= 1 - .05 * s; sx *= 1 + .04 * s; }
+  }
   if (motionOn) {
     const k = p.kind, ph = p.ph;
     switch (k) {
       case 'water': oy += Math.sin(t * 1.4 + (p.x * .004 + p.y * .006)) * 4; break;
       case 'cloudplate': oy += Math.sin(t * .6 + ph) * 5; break;
-      case 'mover': {
-        const head = p.id.split('-')[0], [sp, span] = MOVERS[head], dir = p.id.endsWith('-R') ? 1 : -1;
-        const s = ((t * sp + ph / 6.283 * span) % span) - span / 2;
-        ox += s * dir * DX; oy += s * DY; p.dyn = p.depth + s * 10;
-        al *= clamp((span / 2 - Math.abs(s)) / .9, 0, 1);
-        oy += Math.sin(t * 14 + ph) * .8; break;
-      }
-      case 'fig': {
-        const dir = p.id.endsWith('-R') ? 1 : -1, span = 1.8, s = ((t * .22 + ph / 6.283 * span) % span) - span / 2;
-        ox += s * dir * DX; oy += s * DY; p.dyn = p.depth + s * 10;
-        al *= clamp((span / 2 - Math.abs(s)) / .5, 0, 1);
-        const w = Math.sin(t * 7 + ph); oy -= Math.abs(w) * 4; rot += w * .035; break;
+      case 'mover': case 'fig': {
+        const L = p.lane, head = p.id.split('-')[0], isFig = k === 'fig';
+        if (!L || L.parked) {                              // parked: idle engine / breathing
+          if (isFig) { rot += Math.sin(t * 1.6 + ph) * .012; oy -= Math.abs(Math.sin(t * 1.6 + ph)) * 1.2; }
+          else oy += Math.sin(t * 22 + ph) * .5;
+          break;
+        }
+        const sp = isFig ? .22 : MOVERS[head][0];
+        const s = L.smin + ((t * sp + ph / 6.283 * L.span) % L.span);
+        const dirx = L.R ? 1 : -1;
+        ox += s * dirx * DX; oy += s * DY; p.dyn = p.depth + s * 10; p.s = s;
+        al *= clamp(Math.min(s - L.smin, L.smax - s) / (isFig ? .45 : .8), 0, 1);
+        if (isFig) { const w = Math.sin(t * 7 + ph); oy -= Math.abs(w) * 4; rot += w * .035; }
+        else { oy += Math.sin(t * 14 + ph) * .8; rot += Math.sin(t * 9 + ph) * .002; }
+        break;
       }
       case 'boat': oy += Math.sin(t * 1.3 + ph) * 4; rot += Math.sin(t * 1 + ph) * .022; ox += Math.sin(t * .35 + ph) * 16; break;
       case 'sway': rot += Math.sin(t * 1.1 + ph + p.x * .002) * .018; break;
-      case 'cloud': ox += Math.sin(t * .12 + ph) * 90; oy += Math.sin(t * .5 + ph) * 5; break;
+      case 'cloud': ox += Math.sin(t * .07 + ph) * 240; oy += Math.sin(t * .5 + ph) * 5; break;
       case 'float': oy += Math.sin(t * .9 + ph) * 12; rot += Math.sin(t * .6 + ph) * .012; break;
       case 'rock': rot += Math.sin(t * .8 + ph) * .008; break;
       case 'pulse': sc *= 1 + Math.sin(t * 2.4 + ph) * .006; break;
     }
   }
-  {
-    const b = t - p.bounce;
-    if (b >= 0 && b < .7) { const d = Math.exp(-b * 5) * Math.sin(b * 16); oy -= Math.abs(d) * 26; sx *= 1 + d * .05; sc *= 1 - d * .05; }
-  }
+  { const b = t - p.bounce; if (b >= 0 && b < .7) { const d = Math.exp(-b * 5) * Math.sin(b * 16); oy -= Math.abs(d) * 26; sx *= 1 + d * .05; sc *= 1 - d * .05; } }
   oy -= p.hov * 10;
   return { ox, oy, rot, sc, al, sx };
 }
 
-/* ---------- particles (smoke, fountain, brick puffs) ---------- */
+/* ---------- particles are little studs: smoke, spray, brick puffs ---------- */
 function puff(x, y, n) { if (!motionOn) return; for (let i = 0; i < n; i++) particles.push({ x: x + (Math.random() - .5) * 60, y, vx: (Math.random() - .5) * 60, vy: -20 - Math.random() * 30, life: 0, max: .7 + Math.random() * .4, r: 6 + Math.random() * 8, col: '255,252,245' }); }
 function emit(dt) {
-  if (!motionOn) return;
   for (const p of pieces) {
     if (p.landed !== true) continue;
     if (p.id === 'volcano' && Math.random() < dt * 5) particles.push({ x: p.x + (Math.random() - .5) * 20, y: p.y - p.h * .38, vx: (Math.random() - .3) * 20, vy: -45 - Math.random() * 25, life: 0, max: 2.4, r: 14 + Math.random() * 10, col: Math.random() < .25 ? '255,150,60' : '130,130,140', grow: 1 });
     if (p.id === 'fountain' && Math.random() < dt * 22) particles.push({ x: p.x + (Math.random() - .5) * 10, y: p.y - p.h * .22, vx: (Math.random() - .5) * 38, vy: -150 - Math.random() * 60, life: 0, max: .9, r: 3.5, col: '120,200,245', g: 330 });
     if (/^(food-truck|train-station|lighthouse)/.test(p.id) && Math.random() < dt * .8) particles.push({ x: p.x, y: p.y - p.h * .42, vx: 12, vy: -20, life: 0, max: 2, r: 8, col: '255,252,245', grow: 1 });
+    if (p.id === 'train-R' || p.id === 'train-L') { if (p.a && Math.random() < dt * 3) particles.push({ x: p.x + p.a.ox, y: p.y + p.a.oy - p.h * .3, vx: 8, vy: -22, life: 0, max: 1.6, r: 7, col: '255,252,245', grow: 1 }); }
   }
   if (particles.length > 600) particles.splice(0, particles.length - 600);
 }
 function stepParticles(dt) { for (let i = particles.length - 1; i >= 0; i--) { const q = particles[i]; q.life += dt; if (q.life > q.max) { particles.splice(i, 1); continue; } q.vy += (q.g || 0) * dt; q.x += q.vx * dt; q.y += q.vy * dt; } }
+const ripples = [];
+
+/* ---------- the infinite LEGO sea: a repeating baseplate of water bricks, with mip levels ---------- */
+let seaPats = null;
+function makeSea() {
+  const m = catById['plate-water'], im = imgs[m.img], S = 2, PW = Math.round(2 * DX * S), PH = Math.round(2 * DY * S);
+  const base = document.createElement('canvas'); base.width = PW; base.height = PH; const x = base.getContext('2d');
+  const pts = []; for (const [px, py] of [[0, 0], [DX, DY]]) for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) pts.push([px + a * 2 * DX, py + b * 2 * DY]);
+  pts.sort((a, b) => a[1] - b[1]);
+  for (const [px, py] of pts) x.drawImage(im, (px - m.w / 2) * S, (py - m.h / 2) * S, m.w * S, m.h * S);
+  seaPats = []; let cv = base;
+  for (let l = 0; l < 4; l++) {
+    if (l > 0) { const n = document.createElement('canvas'); n.width = cv.width >> 1; n.height = cv.height >> 1; const nx = n.getContext('2d'); nx.imageSmoothingQuality = 'high'; nx.drawImage(cv, 0, 0, n.width, n.height); cv = n; }
+    seaPats.push({ pat: ctx.createPattern(cv, 'repeat'), w: cv.width, h: cv.height });
+  }
+}
+function drawSea() {
+  if (!seaPats) return;
+  const v = cam.z * DPR * (2 * DX / 444), L = clamp(Math.floor(-Math.log2(v)), 0, 3), { pat, w, h } = seaPats[L];
+  const [tx, ty] = w2s(0, 0);
+  pat.setTransform(new DOMMatrix([cam.z * 2 * DX / w, 0, 0, cam.z * 2 * DY / h, tx, ty]));
+  ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
+}
+
+/* ---------- endless world: deterministic brick decorations in every chunk of ocean/sky ---------- */
+const CH = 9, far = new Map();
+const FAR_TYPES = [['sailboat-hot', 0], ['sailboat-amber', 0], ['sailboat-amber', 0], ['rock-cluster', 0], ['palm-island', 0], ['palm-island', 0], ['lighthouse', 0], ['cloud-a', 1], ['cloud-b', 1], ['cloud-c', 1], ['hot-air-balloon', 1], ['sky-whale', 1], ['floating-island', 1], ['ferry-boat', 0]];
+function chunk(ci, cj) {
+  const k = ci + ',' + cj; let c = far.get(k); if (c) return c;
+  c = []; const r = hash('c' + k), n = r < .3 ? 0 : r < .66 ? 1 : r < .9 ? 2 : 3;
+  for (let q = 0; q < n; q++) {
+    const h1 = hash('a' + k + q), h2 = hash('b' + k + q), h3 = hash('d' + k + q), [id, air] = FAR_TYPES[Math.floor(h3 * FAR_TYPES.length)], m = catById[id]; if (!m) continue;
+    const i = ci * CH + Math.floor(h1 * CH), j = cj * CH + Math.floor(h2 * CH), cx = (i - j) * DX, cy = (i + j) * DY;
+    const rec = air ? { x: cx, y: cy - 420 - h1 * 300, layer: 2, depth: cy / 6.4 } : { x: cx, y: cy - m.h / 2 + 14, layer: 1, depth: (i + j) * 10 + 5 };
+    const p = mkPiece({ id, img: m.img, w: m.w, h: m.h, uid: 'f' + k + '_' + q, ...rec }); p.born = -100; p.landed = true; p.far = true; c.push(p);
+  }
+  far.set(k, c); if (far.size > 4000) far.clear(); return c;
+}
+function farVisible() {
+  const out = [], m = 700 / cam.z, [x0, y0] = s2w(0, 0), [x1, y1] = s2w(W, H);
+  const cs = [[x0 - m, y0 - m], [x1 + m, y0 - m], [x0 - m, y1 + m], [x1 + m, y1 + m]].map(([a, b]) => cellOf(a, b));
+  const i0 = Math.floor(Math.min(...cs.map(c => c[0])) / CH), i1 = Math.floor(Math.max(...cs.map(c => c[0])) / CH), j0 = Math.floor(Math.min(...cs.map(c => c[1])) / CH), j1 = Math.floor(Math.max(...cs.map(c => c[1])) / CH);
+  const stride = Math.max(1, Math.ceil(Math.sqrt((i1 - i0 + 1) * (j1 - j0 + 1) / 2200)));   // zoomed far out: thin the scan so it stays fast
+  for (let ci = Math.floor(i0 / stride) * stride; ci <= i1; ci += stride) for (let cj = Math.floor(j0 / stride) * stride; cj <= j1; cj += stride) {
+    if (ci * CH < 30 && ci * CH + CH > -12 && cj * CH < 30 && cj * CH + CH > -12) continue;   // keep the main island's footprint clear
+    for (const p of chunk(ci, cj)) out.push(p);
+  }
+  return out;
+}
+
+/* ---------- bricks that fly: LEGO seagulls with two wing frames ---------- */
+const BIRDS = Array.from({ length: 300 }, (_, n) => ({ x: hash('bx' + n) * 12000, y: hash('by' + n) * 8000, v: n % 2 ? 'a' : 'b', R: hash('bd' + n) > .45, sp: .55 + hash('bs' + n) * .7, ph: hash('bp' + n) * 6.28 }));
+function drawBirds(t) {
+  const band = clamp(Math.ceil(Math.log2(.14 / cam.z)), 0, 3), WX = 12000 * 2 ** band, WY = 8000 * 2 ** band, n = Math.min(BIRDS.length, 18 * 4 ** band);
+  for (let q = 0; q < n; q++) {
+    const b = BIRDS[q];
+    const px = b.x * 2 ** band + (b.R ? 1 : -1) * DX * b.sp * t, py = b.y * 2 ** band + DY * b.sp * t;
+    const wx = (((px - (cam.x - WX / 2)) % WX) + WX) % WX + cam.x - WX / 2, wy = (((py - (cam.y - WY / 2)) % WY) + WY) % WY + cam.y - WY / 2 + Math.sin(t * 2 + b.ph) * 14;
+    const m = catById[`bird-${b.v}-${b.R ? 'R' : 'L'}-${Math.floor(t * 7 + b.ph) % 2 ? 'up' : 'down'}`], im = m && imgs[m.img]; if (!im) continue;
+    const [sx, sy] = w2s(wx, wy), w = m.w * .55 * cam.z, h = m.h * .55 * cam.z;
+    if (sx < -w || sx > W + w || sy < -h || sy > H + h) continue;
+    ctx.drawImage(im, sx - w / 2, sy - h / 2, w, h);
+  }
+}
 
 /* ---------- time of day ---------- */
-const SKY = [['#cdeafa', '#fbf3e0'], ['#ffc99a', '#f1a1c0'], ['#0b1430', '#243a68']];
-const TINT = [[255, 255, 255, 0], [255, 168, 120, .30], [38, 62, 150, .66]];
+const SKY = [['#4fb0ea', '#4fb0ea'], ['#e98aa5', '#e98aa5'], ['#10244d', '#10244d']];
+const TINT = [[255, 255, 255, 0], [255, 168, 120, .30], [38, 62, 150, .62]];
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
 function todColors() {
   const i = Math.min(1, Math.floor(tod)), f = tod - i, j = Math.min(2, i + 1);
-  const top = mix(hex(SKY[i][0]), hex(SKY[j][0]), f), bot = mix(hex(SKY[i][1]), hex(SKY[j][1]), f);
-  return { top: `rgb(${top.map(Math.round)})`, bot: `rgb(${bot.map(Math.round)})`, tint: mix(TINT[i], TINT[j], f) };
+  const top = mix(hex(SKY[i][0]), hex(SKY[j][0]), f);
+  return { top: `rgb(${top.map(Math.round)})`, tint: mix(TINT[i], TINT[j], f) };
 }
-const stars = Array.from({ length: 140 }, (_, i) => ({ x: hash('sx' + i), y: hash('sy' + i) * .75, r: .5 + hash('sr' + i) * 1.6, p: hash('sp' + i) * 6 }));
-const birds = Array.from({ length: 7 }, (_, i) => ({ x: hash('bx' + i) * 6000 - 3000, y: -600 + hash('by' + i) * 1500, s: 70 + hash('bs' + i) * 60, p: hash('bp' + i) * 6 }));
 
 /* ---------- render ---------- */
 function resize() {
@@ -230,25 +375,18 @@ function frame(ms) {
   updateCam(dt);
   const col = todColors();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, col.top); g.addColorStop(1, col.bot);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  if (tod > .6) {
-    const a = clamp((tod - .6) / 1.4, 0, 1);
-    ctx.fillStyle = '#fff';
-    for (const s of stars) { ctx.globalAlpha = a * (.4 + .6 * Math.abs(Math.sin(t * 1.3 + s.p))); ctx.beginPath(); ctx.arc(s.x * W, s.y * H, s.r, 0, 6.283); ctx.fill(); }
-    ctx.globalAlpha = 1;
-  }
-  if (motionOn) { emit(dt); }
+  ctx.fillStyle = col.top; ctx.fillRect(0, 0, W, H);
+  drawSea();
+  if (motionOn) emit(dt);
   stepParticles(motionOn ? dt : 0);
-  // animate + sort
-  const vis = [];
-  for (const p of pieces) {
+  const all = pieces.concat(farVisible()), vis = [];
+  for (const p of all) {
     p.hov += ((p === hover && !buildMode ? 1 : 0) - p.hov) * Math.min(1, dt * 14);
     p.a = animate(p, t);
   }
-  sortPieces();
+  all.sort((a, b) => a.layer - b.layer || a.dyn - b.dyn);
   const z = cam.z, margin = 120;
-  for (const p of pieces) {
+  for (const p of all) {
     const a = p.a; if (!a) continue;
     const [sx, sy] = w2s(p.x + a.ox, p.y + a.oy + p.h / 2);
     const sw = p.w * z * a.sc * a.sx, sh = p.h * z * a.sc;
@@ -262,35 +400,37 @@ function frame(ms) {
     vis.push(p);
   }
   p_vis = vis;
+  if (motionOn) drawBirds(t);
+  // click ripples: expanding stud rings on the ground
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i], k = (t - r.t) / .9; if (k > 1) { ripples.splice(i, 1); continue; }
+    const [sx, sy] = w2s(r.x, r.y), rr = (30 + k * 200) * z; ctx.strokeStyle = `rgba(240,57,127,${(1 - k) * .85})`; ctx.lineWidth = Math.max(1.5, 7 * (1 - k) * z * 2);
+    ctx.beginPath(); ctx.ellipse(sx, sy, rr, rr * .5, 0, 0, 6.283); ctx.stroke();
+  }
   // tint (night/dusk)
   if (col.tint[3] > .01) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = `rgba(${col.tint.slice(0, 3).map(Math.round)},${col.tint[3]})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; }
-  // lamp glows
+  // lamp glows + vehicle headlights
   if (tod > .5) {
     const a = clamp((tod - .5) / 1.2, 0, 1); ctx.globalCompositeOperation = 'lighter';
+    const glow = (sx, sy, r, c, k) => { const gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, r); gg.addColorStop(0, `rgba(${c},${k * a})`); gg.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = gg; ctx.fillRect(sx - r, sy - r, r * 2, r * 2); };
     for (const p of vis) {
+      const o = p.a;
       if (p.id === 'street-lamp' || p.id === 'lighthouse' || p.id === 'traffic-light') {
-        const [sx, sy] = w2s(p.x + (p.a ? p.a.ox : 0), p.y + (p.a ? p.a.oy : 0) - p.h * (p.id === 'lighthouse' ? .38 : .36));
-        const r = (p.id === 'lighthouse' ? 150 : 90) * z, gg = ctx.createRadialGradient(sx, sy, 0, sx, sy, r);
-        const c = p.id === 'traffic-light' ? '240,57,127' : '255,200,90';
-        gg.addColorStop(0, `rgba(${c},${.7 * a})`); gg.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = gg; ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+        const [sx, sy] = w2s(p.x + o.ox, p.y + o.oy - p.h * (p.id === 'lighthouse' ? .38 : .36));
+        glow(sx, sy, (p.id === 'lighthouse' ? 150 : 90) * z, p.id === 'traffic-light' ? '240,57,127' : '255,200,90', .7);
+      } else if (p.kind === 'mover' && p.id.split('-')[0] !== 'bike') {
+        const dir = p.id.endsWith('-R') ? 1 : -1, [sx, sy] = w2s(p.x + o.ox + dir * DX * .38, p.y + o.oy + p.h * .1 + DY * .3);
+        glow(sx, sy, 70 * z, '255,226,150', .75);
       }
     }
     ctx.globalCompositeOperation = 'source-over';
   }
-  // particles
+  // stud particles
   for (const q of particles) {
-    const k = q.life / q.max, [sx, sy] = w2s(q.x, q.y), r = (q.r * (q.grow ? 1 + k * 1.6 : 1)) * z;
-    ctx.fillStyle = `rgba(${q.col},${(1 - k) * (q.grow ? .55 : .9)})`; ctx.beginPath(); ctx.arc(sx, sy, Math.max(.6, r), 0, 6.283); ctx.fill();
+    const k = q.life / q.max, [sx, sy] = w2s(q.x, q.y), r = Math.max(1, (q.r * (q.grow ? 1 + k * 1.6 : 1)) * z), al = (1 - k) * (q.grow ? .6 : .95);
+    ctx.fillStyle = `rgba(${q.col},${al})`; ctx.beginPath(); ctx.ellipse(sx, sy, r, r * .62, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${al * .45})`; ctx.beginPath(); ctx.ellipse(sx - r * .2, sy - r * .22, r * .5, r * .3, 0, 0, 6.283); ctx.fill();
   }
-  // birds
-  if (motionOn && tod < 1.6) {
-    ctx.strokeStyle = tod > .8 ? 'rgba(60,40,80,.7)' : 'rgba(27,42,74,.65)'; ctx.lineWidth = Math.max(1, 2.2 * z * 3); ctx.lineCap = 'round';
-    for (const b of birds) {
-      const bx = ((b.x + t * b.s + 3000) % 6400) - 3200, by = b.y + Math.sin(t * .8 + b.p) * 30, [sx, sy] = w2s(bx, by), f = Math.sin(t * 7 + b.p) * 7 * z * 3, L = 16 * z * 3;
-      ctx.beginPath(); ctx.moveTo(sx - L, sy - f); ctx.quadraticCurveTo(sx - L / 2, sy - L / 2, sx, sy); ctx.quadraticCurveTo(sx + L / 2, sy - L / 2, sx + L, sy - f); ctx.stroke();
-    }
-  }
-  // build ghost
   if (buildMode && ptr.in) drawGhost(t);
   drawMini();
   requestAnimationFrame(frame);
@@ -316,7 +456,7 @@ let miniBase = null;
 function renderMini() {
   const mw = mini.width, mh = mini.height, bw = box[1] - box[0], bh = box[3] - box[2], k = Math.min((mw - 16) / bw, (mh - 16) / bh);
   const off = document.createElement('canvas'); off.width = mw; off.height = mh; const o = off.getContext('2d');
-  o.imageSmoothingQuality = 'high';
+  o.imageSmoothingQuality = 'high'; o.fillStyle = '#4fb0ea'; o.fillRect(0, 0, mw, mh);
   const ox = (mw - bw * k) / 2 - box[0] * k, oy = (mh - bh * k) / 2 - box[2] * k;
   for (const p of pieces) o.drawImage(p.im, p.x * k + ox - p.w * k / 2, p.y * k + oy - p.h * k / 2, p.w * k, p.h * k);
   miniBase = { off, k, ox, oy };
@@ -386,7 +526,7 @@ canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (buildMode)
 canvas.addEventListener('wheel', e => { e.preventDefault(); stopFly(); hideHint(); const k = e.ctrlKey ? .01 : .0016; setZoom(cam.tz * Math.exp(-e.deltaY * k), e.clientX, e.clientY); }, { passive: false });
 canvas.addEventListener('dblclick', e => { if (!buildMode) setZoom(cam.tz * 1.8, e.clientX, e.clientY); });
 function setZoom(z, sx, sy) {
-  cam.tz = clamp(z, .07, 1.7); const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.asx = sx; cam.asy = sy;
+  cam.tz = clamp(z, .04, 1.7); const [wx, wy] = s2w(sx, sy); cam.ax = wx; cam.ay = wy; cam.asx = sx; cam.asy = sy;
 }
 function updateHover() {
   if (buildMode) { hover = null; setTip(null); return; }
@@ -401,7 +541,7 @@ function onClick(e) {
   const p = pick(e.clientX, e.clientY, false);
   selected = p; if (p) { bounce(p); showCard(p); } else hideCard();
 }
-function bounce(p) { p.bounce = now; }
+function bounce(p) { p.bounce = now; if (motionOn) ripples.push({ x: p.x + (p.a ? p.a.ox : 0), y: p.y + (p.a ? p.a.oy : 0) + p.h / 2 - 10, t: now }); }
 function showCard(p) {
   const c = catById[p.id] || {}; $('#cardCat').textContent = c.cat || 'piece'; $('#cardTitle').textContent = pretty(p.id);
   $('#cardTags').textContent = (c.tags || []).filter(t => t !== c.cat).slice(0, 6).join(' · '); $('#card').hidden = false;
@@ -445,12 +585,12 @@ function initUI() {
   $('#btnTour').onclick = () => tour ? stopTour() : startTour();
   $('#btnPhoto').onclick = () => { canvas.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'lego-universe.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); }); };
   // palette
-  const cats = ['all', ...new Set(catalog.map(c => c.cat))]; let cat = 'all', q = '';
+  const pal = catalog.filter(c => !c.tags.includes('animation-frame')), cats = ['all', ...new Set(pal.map(c => c.cat))]; let cat = 'all', q = '';
   const cbox = $('#cats'), grid = $('#grid');
   cats.forEach(c => { const b = document.createElement('button'); b.textContent = c; b.className = c === 'all' ? 'on' : ''; b.onclick = () => { cat = c; cbox.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); fill(); }; cbox.appendChild(b); });
   const fill = () => {
     grid.innerHTML = '';
-    catalog.filter(c => (cat === 'all' || c.cat === cat) && (!q || (c.title + ' ' + c.id + ' ' + c.tags.join(' ')).toLowerCase().includes(q))).forEach(c => {
+    pal.filter(c => (cat === 'all' || c.cat === cat) && (!q || (c.title + ' ' + c.id + ' ' + c.tags.join(' ')).toLowerCase().includes(q))).forEach(c => {
       const b = document.createElement('button'); b.className = 'it'; b.dataset.id = c.id; b.innerHTML = `<img loading="lazy" src="img/${c.img}" alt=""><span>${c.title}</span>`;
       b.onclick = () => { brush = c; erase = false; syncBuildUI(); }; grid.appendChild(b);
     }); syncBuildUI();
@@ -488,7 +628,7 @@ function placeAt(sx, sy) {
   const ops = [];
   if (it.plate) pieces.filter(p => p.layer === 0 && Math.abs(p.x - cx) < 2 && Math.abs(p.y - cy) < 2).forEach(p => ops.push(drop(p, true)));
   const p = mkPiece({ ...rec, uid: 'u' + (++uidN), user: true }); p.born = now; p.bounce = now; pieces.push(p); state.added.push({ ...rec, uid: undefined }); p.rec = state.added[state.added.length - 1];
-  sortPieces(); undoStack.push(() => { removePiece(p, true); ops.forEach(f => f()); }); save(); renderMini();
+  sortPieces(); planMotion(); undoStack.push(() => { removePiece(p, true); ops.forEach(f => f()); planMotion(); }); save(); renderMini();
 }
 function drop(p, quiet) {                       // remove a piece, return an undo function
   const idx = pieces.indexOf(p); if (idx >= 0) pieces.splice(idx, 1);
@@ -497,12 +637,12 @@ function drop(p, quiet) {                       // remove a piece, return an und
   else { state.deleted.push(p.uid); undoFn = () => { state.deleted = state.deleted.filter(u => u !== p.uid); pieces.push(p); sortPieces(); }; }
   return undoFn;
 }
-function removePiece(p) { drop(p); save(); renderMini(); }
+function removePiece(p) { drop(p); planMotion(); save(); renderMini(); }
 function removeAt(sx, sy) {
   const p = pick(sx, sy, false) || pick(sx, sy, true); if (!p) return;
-  const u = drop(p); undoStack.push(u); save(); renderMini(); puff(p.x, p.y + p.h / 2, 6);
+  const u = drop(p); planMotion(); undoStack.push(() => { u(); planMotion(); }); save(); renderMini(); puff(p.x, p.y + p.h / 2, 6);
 }
-function undo() { const f = undoStack.pop(); if (f) { f(); save(); renderMini(); } }
+function undo() { const f = undoStack.pop(); if (f) { f(); planMotion(); save(); renderMini(); } }
 
 boot().catch(err => { console.error(err); $('#loadmsg').textContent = 'Could not load the world — serve this folder over http (see README).'; });
 })();

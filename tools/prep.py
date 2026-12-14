@@ -14,6 +14,7 @@ items = []
 for id_, m in cat.items():
     k = K.get(id_); w = m['w'] * (k or 1); h = m['h'] * (k or 1)
     src = f"{A}/{m['cat']}/{'small/' if k else ''}{id_}.png"
+    if id_.startswith('bird-'): src = f"{A}/{m['cat']}/no-shadow/{id_}.png"
     if not os.path.exists(src): src = f"{A}/{m['cat']}/{id_}.png"
     items.append(dict(id=id_, cat=m['cat'], title=m['title'], tags=m['tags'], img=reg(src, w), w=round(w, 1), h=round(h, 1), plate=id_.startswith('plate-')))
 os.makedirs(OUT + '/img', exist_ok=True)

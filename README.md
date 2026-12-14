@@ -3,6 +3,10 @@
 An interactive, animated isometric LEGO-brick world. ~930 hand-built brick pieces (downtown, campus,
 harbour, old town, suburbs, sky fair) rendered on a canvas with no dependencies.
 
+**An endless LEGO world**
+- The island floats on an infinite baseplate sea; pan and zoom as far as you like. Every direction is generated from bricks: lighthouses, palm islands, sailboats, whales, balloons, clouds, and flocks of brick-built seagulls with flapping wings
+- Vehicles only drive where they can: they follow the road and rail plates and stop at obstacles; minifigs only walk on walkable ground
+
 **Explore**
 - Drag to pan · scroll / pinch to zoom · double-click to zoom in · arrow keys, `+` / `-`
 - Click any piece to bounce it and read what it is; hover for a glow and a name
