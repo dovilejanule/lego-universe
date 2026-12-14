@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=64' : 'data/world.json?v=64').then(r => r.json()), fetch('data/catalog.json?v=64').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=64').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=66' : 'data/world.json?v=66').then(r => r.json()), fetch('data/catalog.json?v=66').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=66').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -867,8 +867,11 @@ function groupKeys(k) {
   if (!k) return [];
   const all = Object.keys(cv.cards);
   const base = ZD1.includes(k) ? ZD1 : ZD2.includes(k) ? ZD2 : all.filter(x => x.split('_')[0] === k.split('_')[0] && !k.startsWith('ferry'));
-  return base.filter(x => cv.cards[x] && pieces.some(q => q.k === x));
+  const ok = base.filter(x => cv.cards[x] && pieces.some(q => q.k === x));
+  return ok.map((x, i) => [x, i]).sort((a, b) => (SECRANK.indexOf(secOf(a[0])) - SECRANK.indexOf(secOf(b[0]))) || a[1] - b[1]).map(a => a[0]);
 }
+const secOf = k => { const t = String((cv.cards[k] || {}).kick || ''); return /^Role/.test(t) ? 'Roles' : /^Achievement/.test(t) ? 'Achievements' : /^(Leadership|Team)/.test(t) ? 'Leadership & teams' : /^Business area/.test(t) ? 'Business areas' : /^Example/.test(t) ? 'Examples' : /^Strategic/.test(t) ? 'Overview' : ''; };
+const SECRANK = ['Overview', 'Roles', '', 'Business areas', 'Leadership & teams', 'Achievements', 'Examples'];
 let railKeys = [], railCur = -1, railEl = null;
 function hideRail() { if (railEl) railEl.classList.remove('on'); }
 function railSelect(k) {
@@ -897,7 +900,8 @@ function railOpen(k, label) {                                   // build the pan
   }
   if (railKeys.join() !== keys.join()) {
     railKeys = keys; const list = railEl.querySelector('.list'); list.innerHTML = '';
-    keys.forEach((kk, i) => { const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i><span>${cv.cards[kk].title}${cv.cards[kk].kick && !/^Skill$/.test(cv.cards[kk].kick) ? `<small>${cv.cards[kk].kick.replace(/^Role · /, '')}</small>` : ''}</span>`; b.onclick = () => railGo(i); list.appendChild(b); });
+    const many = new Set(keys.map(secOf)).size > 1; let lastSec = null;
+    keys.forEach((kk, i) => { if (many && secOf(kk) !== lastSec) { lastSec = secOf(kk); if (lastSec) { const h = document.createElement('h5'); h.className = 'sec'; h.textContent = lastSec; list.appendChild(h); } } const b = document.createElement('button'); b.innerHTML = `<i>${i + 1}</i><span>${cv.cards[kk].title}${cv.cards[kk].kick && !/^Skill$/.test(cv.cards[kk].kick) ? `<small>${cv.cards[kk].kick.replace(/^Role · /, '')}</small>` : ''}</span>`; b.onclick = () => railGo(i); list.appendChild(b); });
   }
   railEl.querySelector('.cat').textContent = label || (String(k).startsWith('sk_') ? 'Skills' : 'Milestone');
   railEl.classList.remove('pulse'); void railEl.offsetWidth; railEl.classList.add('pulse');
@@ -929,7 +933,7 @@ function buildTimeline() {
   cv.tour.forEach((s, n) => {
     const seg = SEG(s[0]);
     if (seg !== cur) { cur = seg; grp = document.createElement('div'); grp.className = 'grp g' + tl.querySelectorAll('.grp').length; grp.innerHTML = `<span class="lab">${seg}</span><div class="row"></div>`; row = grp.lastChild; tl.appendChild(grp); }
-    const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.setAttribute('aria-label', s[4]); b.innerHTML = `<i></i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`;
+    const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.setAttribute('aria-label', s[4]); b.innerHTML = `<i>${seg === 'Career timeline' ? row.children.length + 1 : ''}</i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`;
     b.onclick = e => { if (tour) stopTour(); goStop(n, e.shiftKey || e.altKey); }; row.appendChild(b);
   });
   tl.querySelectorAll('.grp').forEach(g => g.classList.toggle('solo', g.querySelectorAll('button').length === 1));
