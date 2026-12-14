@@ -126,7 +126,7 @@ const LD = (() => {
 /* ---------- loading ---------- */
 async function boot() {
   resize();
-  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=63' : 'data/world.json?v=63').then(r => r.json()), fetch('data/catalog.json?v=63').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=63').then(r => r.json()) : Promise.resolve(cv)]);
+  const [wj, cj, cvj] = await Promise.all([fetch(CVMODE ? 'data/world-cv.json?v=64' : 'data/world.json?v=64').then(r => r.json()), fetch('data/catalog.json?v=64').then(r => r.json()), CVMODE ? fetch('data/cv.json?v=64').then(r => r.json()) : Promise.resolve(cv)]);
   cv = cvj;
   catalog = cj; catById = Object.fromEntries(cj.map(c => [c.id, c])); box = wj.box; core = wj.core || wj.box; zones = wj.zones || []; liftMap = wj.lift || {};
   const need = new Set([...wj.pieces.map(p => p.img), ...cj.map(c => c.img)]);
@@ -929,7 +929,7 @@ function buildTimeline() {
   cv.tour.forEach((s, n) => {
     const seg = SEG(s[0]);
     if (seg !== cur) { cur = seg; grp = document.createElement('div'); grp.className = 'grp g' + tl.querySelectorAll('.grp').length; grp.innerHTML = `<span class="lab">${seg}</span><div class="row"></div>`; row = grp.lastChild; tl.appendChild(grp); }
-    const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.innerHTML = `<i></i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`;
+    const b = document.createElement('button'); const [nm, yr] = String(s[4]).split(' · '); b.dataset.tip = s[4]; b.setAttribute('aria-label', s[4]); b.innerHTML = `<i></i><span>${nm}${yr ? `<small>${yr}</small>` : ''}</span>`;
     b.onclick = e => { if (tour) stopTour(); goStop(n, e.shiftKey || e.altKey); }; row.appendChild(b);
   });
   tl.querySelectorAll('.grp').forEach(g => g.classList.toggle('solo', g.querySelectorAll('button').length === 1));
